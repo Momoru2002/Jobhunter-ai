@@ -1,0 +1,29 @@
+# Changelog
+
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [SemVer](https://semver.org/lang/id/).
+
+## [0.2.0] — 2026-12-04 (alpha)
+
+### Ditambahkan
+- Connector **Lever** (Postings API publik): retry + backoff, rate limit, isolasi galat per site, filter kata kunci lokal, normalisasi gaji/negara/tipe kerja. Opsional: aktif setelah `jobhunter plugin set-lever <site>`.
+- Ekspor dokumen ke **DOCX**: `jobhunter application export JOB-001 ./out --format docx` (butuh extra `docs`).
+- **Audit log** aktif: setiap peristiwa lamaran (disetujui, terkirim, status berubah, dokumen disunting) dicatat ke tabel `audit_logs`; token persetujuan tidak pernah dicatat.
+- 11 test baru (total 103).
+
+## [0.1.0] — 2026-12-04 (alpha)
+
+### Ditambahkan
+- CLI (`jobhunter`): `init`, `profile`, `search`, `jobs`, `match`, `application`, `plugin`, `report`, `data-delete`, `version`.
+- Connector Greenhouse (API Job Board publik): rate limit, retry + backoff, timeout, isolasi galat per board.
+- Model lowongan standar, normalisasi HTML/URL/skill, deteksi duplikat (kunci eksak, URL kanonik, fuzzy lintas sumber).
+- Verifikasi lowongan dengan status eksplisit (`unverified`, `url_alive`, `source_confirmed`, `broken`, `expired`), bukti tersimpan, skor kesegaran.
+- Parser CV (PDF, DOCX, TXT, MD) menjadi draf profil, dengan validasi tipe/ukuran/magic bytes.
+- Skor kecocokan transparan dan dapat dikonfigurasi, komponen tanpa data dikecualikan, *blocker* izin kerja.
+- Pembuat CV & cover letter berbasis template, guardrail anti-fabrikasi, riwayat versi.
+- State machine lamaran, approval gate dengan token sekali pakai, tracker, laporan statistik.
+- Sistem plugin: manifest `plugin.toml`, persetujuan terikat checksum, plugin contoh `jsonfeed`.
+- Database SQLite (SQLAlchemy 2), log JSON terstruktur, CI GitHub Actions.
+- 92 test otomatis (offline).
+
+### Keterbatasan diketahui
+Lihat bagian *Keterbatasan* di [README](README.md) dan [SECURITY.md](SECURITY.md). Highlight: connector belum diuji ke API sungguhan, data tidak dienkripsi, plugin tidak di-sandbox, belum ada MCP/API/extension/mode otomatis.

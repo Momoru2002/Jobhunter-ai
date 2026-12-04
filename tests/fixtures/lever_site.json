@@ -1,0 +1,11 @@
+[
+  {"id": "aaaa-1111", "text": "Backend Python Engineer", "hostedUrl": "https://jobs.lever.co/acme/aaaa-1111",
+   "applyUrl": "https://jobs.lever.co/acme/aaaa-1111/apply", "createdAt": 1764806400000,
+   "categories": {"location": "Jakarta", "team": "Engineering", "commitment": "Full-time"},
+   "workplaceType": "remote", "country": "ID",
+   "description": "<p>Kami butuh engineer dengan Python, SQL dan Docker.</p>",
+   "lists": [{"text": "Nilai tambah", "content": "<li>Kubernetes</li><li>AWS</li>"}],
+   "salaryRange": {"min": 10000000, "max": 20000000, "currency": "IDR", "interval": "per-month-salary"}},
+  {"id": "bbbb-2222", "text": "Sales Manager", "hostedUrl": "https://jobs.lever.co/acme/bbbb-2222",
+   "categories": {"location": "Bandung", "team": "Sales"}, "descriptionPlain": "Jual produk."}
+]

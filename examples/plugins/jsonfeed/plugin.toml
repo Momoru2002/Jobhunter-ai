@@ -1,0 +1,29 @@
+[plugin]
+id = "example-jsonfeed"
+name = "Example JSON Feed Connector"
+version = "0.1.0"
+kind = "job_source"
+api_version = "1"
+entry_point = "jsonfeed_connector:JsonFeedConnector"
+docs = "README.md"
+
+[compliance]
+access_method = "public_api"
+terms_url = "https://example.com/terms"   # ganti dengan ketentuan sumber nyata
+robots_respected = true
+auto_submit = false
+
+[permissions]
+network = ["example.com"]
+filesystem = []
+secrets = []
+browser = false
+
+[dependencies]
+python = ">=3.12"
+packages = ["httpx>=0.27"]
+
+[config_schema]
+type = "object"
+required = ["feed_url"]
+properties = { feed_url = { type = "string" } }

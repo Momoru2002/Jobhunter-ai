@@ -1,0 +1,5 @@
+Budi Santoso
+budi@example.com
+Mahasiswa Teknik Informatika, S1 Teknik Informatika, Universitas Contoh
+Skills: Python, SQL, Docker, Git, FastAPI, JavaScript
+Bahasa: Indonesia, English

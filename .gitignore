@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.db
+.env
+# Data pribadi pengguna tidak boleh ikut ter-commit
+profile.yaml
+cv_*.md
+cover_letter.md

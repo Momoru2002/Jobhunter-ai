@@ -1,0 +1,41 @@
+# Keamanan
+
+JobHunter AI menangani data pribadi (CV, kontak, riwayat lamaran). Dokumen ini menjelaskan apa yang **sudah** dilindungi, apa yang **belum**, dan cara melapor.
+
+## Yang sudah ada (v0.1.0)
+
+| Kontrol | Detail |
+|---|---|
+| Approval gate | `applied` hanya dari `approved`; persetujuan = token acak 192-bit, hanya hash SHA-256 yang disimpan, dibandingkan `hmac.compare_digest`, sekali pakai. Agen tidak dapat menyetujui (`actor != "user"` ditolak). |
+| Anti-fabrikasi | Guardrail memeriksa skill, perusahaan, sertifikasi terhadap profil; klaim tak didukung memblokir persetujuan. |
+| Validasi file CV | Whitelist ekstensi, batas 10 MB, pengecekan *magic bytes* PDF/DOCX. Teks diproses lokal. |
+| Validasi input | Model Pydantic untuk profil/lowongan/manifest; YAML dimuat dengan `safe_load`. |
+| Plugin | Manifest tervalidasi; wajib disetujui pengguna; persetujuan terikat checksum isi; error plugin dibatasi di batas core. |
+| Jaringan | Hanya ke sumber yang diaktifkan; timeout, retry terbatas, rate limit antar board, `User-Agent` jujur. Tidak ada bypass CAPTCHA/login/anti-bot. |
+| Rahasia | Tidak ada kredensial portal kerja yang disimpan. Token persetujuan hanya disimpan sebagai hash. |
+| Folder data | Dibuat dengan izin `0700` (di sistem yang mendukung). |
+| Penghapusan | `jobhunter data-delete` menghapus seluruh data dengan konfirmasi eksplisit. |
+| Test keamanan | Test memastikan lamaran tak bisa dicatat tanpa persetujuan, token salah/ulang ditolak, dan plugin termodifikasi ditolak. |
+
+## Yang belum ada — baca sebelum memakai
+
+- **Tidak ada enkripsi at-rest.** Profil, dokumen, dan lowongan tersimpan sebagai teks biasa di SQLite (`~/.jobhunter/jobhunter.db`). Lindungi dengan enkripsi disk sistem operasi; jangan pakai di komputer bersama.
+- **Plugin tidak di-sandbox.** Plugin berjalan di proses yang sama dan dapat mengeksekusi kode Python apa pun. Izin di manifest tidak dipaksakan oleh OS. Setujui hanya plugin yang kodenya Anda baca.
+- **Audit log belum aktif.** Tabel ada, tetapi belum ditulis; riwayat lamaran tersimpan di `application_events`.
+- **Belum ada keyring OS** untuk rahasia (belum ada fitur yang memerlukannya).
+- **Belum ada REST API/MCP**, sehingga belum ada autentikasi API. Saat dibangun, API harus terikat ke `127.0.0.1` dan memakai token lokal (lihat [docs/API_MCP_SPEC.md](docs/API_MCP_SPEC.md)).
+- Konten lowongan dari web diperlakukan sebagai data, tetapi **mitigasi prompt-injection** baru relevan setelah LLM diintegrasikan.
+
+## Model ancaman singkat
+
+| Ancaman | Mitigasi saat ini | Sisa risiko |
+|---|---|---|
+| Lamaran terkirim tanpa niat pengguna | Tidak ada pengiriman otomatis sama sekali; gate persetujuan untuk pencatatan | Rendah |
+| CV berisi klaim palsu | Template hanya fakta profil + guardrail | Pengguna bisa mengetik klaim sendiri di profil/dokumen; itu tanggung jawab pengguna |
+| Plugin berbahaya | Persetujuan + checksum + peringatan jelas | **Tinggi** bila pengguna menyetujui plugin tak tepercaya |
+| Kebocoran data lokal | Izin folder | **Sedang**: data tidak terenkripsi |
+| Sumber mengubah format / menyajikan data buruk | Validasi model, galat per item, circuit via `plugin disable` | Rendah |
+
+## Melaporkan kerentanan
+
+Jangan membuka issue publik untuk kerentanan. Laporkan secara privat lewat fitur **Security Advisories** di repositori GitHub proyek (tab *Security → Report a vulnerability*). Sertakan langkah reproduksi, versi, dan dampak. Mohon beri waktu wajar untuk perbaikan sebelum pengungkapan publik.

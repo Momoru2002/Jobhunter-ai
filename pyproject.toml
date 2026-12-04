@@ -1,0 +1,60 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jobhunter-ai"
+version = "0.2.0"
+description = "Toolkit personal untuk pencarian kerja: discovery, verifikasi, matching transparan, dan pelacakan lamaran."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "JobHunter AI contributors" }]
+keywords = ["jobs", "job-search", "cli", "plugins", "career"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+  "typer>=0.12",
+  "rich>=13.7",
+  "pydantic>=2.6",
+  "sqlalchemy>=2.0",
+  "httpx>=0.27",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+docs = ["pypdf>=4.0", "python-docx>=1.1"]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+
+[project.scripts]
+jobhunter = "jobhunter.interfaces.cli.app:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobhunter"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Typer memakai typer.Option/Argument sebagai nilai default parameter (idiom resmi).
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
+# Teks bantuan/pesan untuk pengguna sengaja ditulis utuh dalam satu baris agar mudah dibaca dan dicari.
+"src/jobhunter/interfaces/cli/*" = ["E501"]
