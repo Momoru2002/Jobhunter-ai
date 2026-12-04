@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "jobhunter-ai"
-version = "0.3.0"
+version = "0.4.0"
 description = "Toolkit personal untuk pencarian kerja: discovery, verifikasi, matching transparan, dan pelacakan lamaran."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,6 +30,7 @@ dependencies = [
 
 [project.optional-dependencies]
 docs = ["pypdf>=4.0", "python-docx>=1.1"]
+mcp = ["mcp>=1.2"]
 dev = ["pytest>=8.0", "ruff>=0.5"]
 
 [project.scripts]

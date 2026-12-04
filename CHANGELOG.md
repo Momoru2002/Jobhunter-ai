@@ -2,6 +2,23 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [SemVer](https://semver.org/lang/id/).
 
+## [0.4.0] — 2026-12-04 (alpha)
+
+### Ditambahkan
+- `jobhunter tambah <url>`: tangkap lowongan dari URL yang dibuka pengguna (JSON-LD `JobPosting`, fallback judul/teks) atau manual (`--judul --perusahaan --teks`). Satu permintaan, tanpa login/bypass.
+- Parser JSON-LD `JobPosting` (gaji, lokasi, remote, tipe kerja, kedaluwarsa via `validThrough`).
+- Connector **Ashby** dan **Workable**; `sumber pasang <ats> <token>` untuk perusahaan buatan sendiri.
+- `cari --negara`.
+- **Server MCP** (`jobhunter mcp`, extra `mcp`): 9 alat; tanpa alat approve/mark-applied; profil hanya ringkasan; URL privat ditolak.
+- docs/MCP.md dan docs/PRO_PLAN.md (rencana paket berbayar; belum ada kode penagihan).
+- 34 test baru (total 147).
+
+### Keamanan
+- Pengambilan URL memvalidasi setiap hop redirect sebelum permintaan dikirim (cegah SSRF ke alamat lokal/privat). DNS-rebinding belum ditangani.
+
+### Catatan
+- Connector Ashby/Workable dan penangkap URL belum diuji ke situs sungguhan; hanya dengan respons tiruan dan smoke test MCP stdio.
+
 ## [0.3.0] — 2026-12-04 (alpha)
 
 ### Ditambahkan

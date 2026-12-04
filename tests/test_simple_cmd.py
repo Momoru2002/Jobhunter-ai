@@ -177,3 +177,37 @@ def test_remotive_connector_normalizes_and_handles_errors():
 
 async def _drain(conn):
     return [x async for x in conn.discover(SearchQuery())]
+
+
+def test_tambah_manual_and_url_and_negara_filter(env, monkeypatch):
+    from jobhunter.interfaces.cli import simple_cmd
+
+    setup_user(env)
+    code, out = run("tambah", "--judul", "Data Intern", "--perusahaan", "Foo", "--remote", "--tipe", "internship",
+                    "--lokasi", "Jakarta")
+    assert code == 0 and "JOB-001" in out and "skor" in out
+    page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Magang Backend",'
+            '"hiringOrganization":{"name":"Bar"},"jobLocation":{"address":{"addressCountry":"SG"}},'
+            '"employmentType":"INTERN","description":"Python"}</script>')
+    original = simple_cmd.capture_url
+    monkeypatch.setattr(simple_cmd, "capture_url", lambda u, s: original(
+        u, s, transport=httpx.MockTransport(lambda r: httpx.Response(200, text=page))))
+    code, out = run("tambah", "https://jobs.example.com/x")
+    assert code == 0 and "Magang Backend" in out
+    code, out = run("tambah", "http://localhost/x")
+    assert code == 1 and "tidak diizinkan" in out
+    code, out = run("tambah")
+    assert code == 1
+    _, out = run("cari", "--negara", "singapore", "--magang")
+    assert "Tidak ada lowongan yang cocok" in out  # `cari` hanya mencari di sumber terkonfigurasi
+    _, out = run("jobs", "list")
+    assert "Data Intern" in out and "Magang Backend" in out
+
+
+def test_sumber_pasang_validates_ats(env):
+    run("init", "--yes")
+    code, out = run("sumber", "pasang", "ashby", "notion")
+    assert code == 0 and "notion" in Settings.load().plugin_config["ashby"]["boards"]
+    code, out = run("sumber", "pasang", "tidakada", "x")
+    assert code == 1
+    assert "ashby" in ctx_module.available_connectors(Settings.load())

@@ -9,7 +9,7 @@ Fondasi, CLI, connector Greenhouse, normalisasi, dedup, verifikasi URL, parser C
 - [ ] Verifikasi uji nyata connector Greenhouse terhadap API sungguhan dan perbaikan bila perlu
 - [x] Connector Lever (Postings API publik) — v0.2.0
 - [x] Feed remote Remotive (v0.3.0); We Work Remotely belum
-- [ ] Parser JSON-LD `JobPosting` untuk halaman karier perusahaan (dengan pengecekan robots)
+- [x] Parser JSON-LD (v0.4.0) `JobPosting` untuk halaman karier perusahaan (penangkap URL v0.4.0 berbasis satu URL yang dibuka pengguna; pengecekan robots.txt belum ada)
 - [ ] Tinjauan ToS/API portal Indonesia (JobStreet, Glints, Kalibrr, Karir.com, Dealls); connector hanya jika ada jalur resmi
 - [ ] Alembic untuk migrasi skema
 
@@ -22,7 +22,7 @@ Fondasi, CLI, connector Greenhouse, normalisasi, dedup, verifikasi URL, parser C
 - [ ] Parser pengalaman kerja dari CV (dengan review pengguna)
 
 ## v0.4: Agen & integrasi
-- [ ] MCP server (`search_jobs`, `get_job_details`, `match_candidate`, `prepare_*`, …) dengan approval gate di luar kanal agen
+- [x] MCP server (v0.4.0) (`search_jobs`, `get_job_details`, `match_candidate`, `prepare_*`, …) dengan approval gate di luar kanal agen
 - [ ] REST API lokal (127.0.0.1, token) — spesifikasi di [docs/API_MCP_SPEC.md](docs/API_MCP_SPEC.md)
 - [ ] Background agent: pencarian terjadwal, refresh, pengingat tindak lanjut, notifikasi
 - [ ] Mode **Assisted**: pengisian formulir via Playwright di browser terlihat, tanpa submit otomatis

@@ -4,7 +4,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/status-alpha%20v0.3.0-orange)](DEVELOPMENT_STATUS.md)
+[![Status](https://img.shields.io/badge/status-alpha%20v0.4.0-orange)](DEVELOPMENT_STATUS.md)
 
 JobHunter AI **bukan** job portal dan bukan aplikasi web. Ini alat command-line yang berjalan di komputer Anda, menyimpan data secara lokal, dan mengikuti satu alur kerja:
 
@@ -12,7 +12,7 @@ JobHunter AI **bukan** job portal dan bukan aplikasi web. Ini alat command-line 
 Find → Verify → Understand → Match → Prepare → Approve → Apply → Track
 ```
 
-> **Status: alpha (v0.3.0).** Inti alur sudah berfungsi dan teruji (lihat [apa yang sudah ada](#status-fitur)), tetapi banyak fitur dari visi produk **belum dibangun**. README ini sengaja memisahkan keduanya dengan jelas.
+> **Status: alpha (v0.4.0).** Inti alur sudah berfungsi dan teruji (lihat [apa yang sudah ada](#status-fitur)), tetapi banyak fitur dari visi produk **belum dibangun**. README ini sengaja memisahkan keduanya dengan jelas.
 
 ---
 
@@ -51,7 +51,7 @@ Mencari kerja hari ini berarti membuka banyak situs satu per satu, menemui lowon
 
 ## Status fitur
 
-**Sudah berfungsi (diuji otomatis, 113 test):**
+**Sudah berfungsi (diuji otomatis, 147 test):**
 
 - CLI lengkap: `init`, `profile`, `search`, `jobs`, `match`, `application`, `plugin`, `report`, `data-delete`
 - Connector **Greenhouse** dan **Lever** (API publik) dengan rate limit, retry + backoff, timeout, dan isolasi error per board/site
@@ -93,6 +93,9 @@ jobhunter mulai                    # sekali saja: tanya-jawab (privasi, CV, posi
 jobhunter cari                     # cari + verifikasi + cocokkan, urut dari yang paling cocok
 jobhunter cari "data analyst" --remote      # sesuai pilihan Anda sendiri
 jobhunter cari --magang            # hanya magang/internship
+jobhunter cari --negara Singapore  # filter negara/lokasi
+jobhunter tambah <url>             # lowongan dari portal mana pun yang Anda buka (JobStreet, Glints, LinkedIn, ...)
+jobhunter tambah --judul "Data Intern" --perusahaan Foo --teks deskripsi.txt   # manual bila situs memblokir
 jobhunter lamar JOB-001            # siapkan dokumen -> tinjau -> setujui -> catat (Anda yang mengirim)
 jobhunter lacak                    # semua lamaran; ubah status: jobhunter lacak JOB-001 interview
 ```
@@ -102,6 +105,7 @@ Mengatur sumber lowongan:
 ```bash
 jobhunter sumber                           # daftar perusahaan bawaan dan yang sedang dipantau
 jobhunter sumber tambah remote magang remotive   # per tag, per id perusahaan, atau 'semua'
+jobhunter sumber pasang ashby notion       # perusahaan buatan sendiri (greenhouse/lever/ashby/workable)
 jobhunter sumber cek                       # tes token ke API sungguhan; hapus yang gagal
 ```
 
@@ -133,6 +137,12 @@ jobhunter report
 ```
 
 </details>
+
+## Pakai lewat Claude (MCP)
+
+`pip install -e ".[mcp]"` lalu `jobhunter mcp`: Claude bisa mencari di web, menyimpan lowongan, mencocokkan
+dengan profil, dan menyiapkan dokumen. Claude **tidak bisa** menyetujui atau mengirim lamaran.
+Panduan: [docs/MCP.md](docs/MCP.md). Rencana paket berbayar: [docs/PRO_PLAN.md](docs/PRO_PLAN.md).
 
 ## Contoh perintah
 

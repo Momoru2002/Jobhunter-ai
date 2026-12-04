@@ -10,9 +10,11 @@ import typer
 from rich.console import Console
 from rich.markup import escape as esc
 
+from jobhunter.adapters.connectors.ashby import AshbyConnector
 from jobhunter.adapters.connectors.greenhouse import GreenhouseConnector
 from jobhunter.adapters.connectors.lever import LeverConnector
 from jobhunter.adapters.connectors.remotive import RemotiveConnector
+from jobhunter.adapters.connectors.workable import WorkableConnector
 from jobhunter.config import Settings
 from jobhunter.core.ports.connector import JobSourceConnector
 from jobhunter.core.services.applications import ApplicationService
@@ -55,6 +57,10 @@ def available_connectors(settings: Settings) -> dict[str, JobSourceConnector]:
     lv_cfg = settings.plugin_config.get("lever", {})
     if lv_cfg.get("sites"):  # opsional: aktif hanya setelah pengguna menambahkan site
         conns["lever"] = LeverConnector(sites=lv_cfg["sites"])
+    if (boards := settings.plugin_config.get("ashby", {}).get("boards")):
+        conns["ashby"] = AshbyConnector(boards=boards)
+    if (accts := settings.plugin_config.get("workable", {}).get("accounts")):
+        conns["workable"] = WorkableConnector(accounts=accts)
     if settings.plugin_config.get("remotive", {}).get("enabled"):
         conns["remotive"] = RemotiveConnector()
     for pid, folder in settings.plugin_dirs.items():
@@ -75,12 +81,13 @@ def handle_errors(fn):
     from jobhunter.adapters.parsers.cv_parser import CVParseError
     from jobhunter.core.domain.states import ApprovalError, TransitionError
     from jobhunter.core.services.applications import ApplicationError
+    from jobhunter.core.services.capture import CaptureError
 
     @wraps(fn)
     def wrapper(*a, **kw):
         try:
             return fn(*a, **kw)
-        except (NotFound, ApplicationError, ApprovalError, TransitionError, CVParseError) as exc:
+        except (NotFound, ApplicationError, ApprovalError, TransitionError, CVParseError, CaptureError) as exc:
             err_console.print(f"[red]Error:[/red] {esc(str(exc))}")
             raise typer.Exit(1) from exc
 

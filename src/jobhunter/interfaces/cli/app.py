@@ -24,6 +24,7 @@ app.add_typer(plugin_cmd.app, name="plugin", help="Kelola plugin dan sumber lowo
 app.command("mulai", help="Pengaturan awal lewat tanya-jawab (mulai di sini).")(simple_cmd.mulai)
 app.command("cari", help="Cari + verifikasi + cocokkan lowongan sekaligus.")(simple_cmd.cari)
 app.command("lamar", help="Siapkan, setujui, dan catat satu lamaran.")(simple_cmd.lamar)
+app.command("tambah", help="Tambahkan lowongan dari URL atau manual.")(simple_cmd.tambah)
 app.command("lacak", help="Lihat/ubah status semua lamaran.")(simple_cmd.lacak)
 app.add_typer(simple_cmd.sumber_app, name="sumber")
 app.command("search", help="(lanjutan) Cari lowongan saja.")(jobs_cmd.search)
@@ -65,6 +66,18 @@ def init(
 
     init_db(make_engine(settings.db_path))
     console.print(f"[green]Siap.[/green] Data di {settings.home}. Langkah berikut: jobhunter profile import CV.pdf")
+
+
+@app.command("mcp")
+def mcp_cmd() -> None:
+    """Jalankan server MCP (stdio) agar Claude/klien AI lain bisa memakai JobHunter."""
+    try:
+        from jobhunter.interfaces.mcp.server import main as run_mcp
+
+        run_mcp()
+    except RuntimeError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
 
 
 @app.command()

@@ -6,7 +6,6 @@ persetujuan hanya terjadi setelah Anda menjawab 'ya' secara langsung.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import typer
@@ -16,13 +15,15 @@ from jobhunter.adapters.connectors.remotive import ATTRIBUTION
 from jobhunter.adapters.parsers.cv_parser import parse_cv_file
 from jobhunter.config import Settings
 from jobhunter.core.domain.catalog import CATALOG
-from jobhunter.core.domain.models import CandidateProfile, JobListing, WorkArrangement, utcnow
+from jobhunter.core.domain.models import CandidateProfile, WorkArrangement, utcnow
 from jobhunter.core.domain.states import ApplicationStatus
 from jobhunter.core.ports.connector import SearchQuery
 from jobhunter.core.services.applications import PLACEHOLDER_MARK
-from jobhunter.core.services.search import match_jobs, run_search, verify_jobs
+from jobhunter.core.services.capture import add_manual, capture_url
+from jobhunter.core.services.search import rank_refs, run_search, verify_jobs
 from jobhunter.core.services.sources import (
     add_sources,
+    add_tokens,
     check_sources,
     remove_sources,
     selected_tokens,
@@ -36,13 +37,8 @@ from jobhunter.interfaces.cli.context import (
     handle_errors,
 )
 
-INTERN_RE = re.compile(r"\b(intern|interns|internship|magang|trainee|apprentice)\b", re.I)
 MODE_CHOICES = {"1": [WorkArrangement.REMOTE], "2": [WorkArrangement.HYBRID, WorkArrangement.REMOTE],
                 "3": [WorkArrangement.ONSITE], "4": []}
-
-
-def is_intern(job: JobListing) -> bool:
-    return bool(INTERN_RE.search(f"{job.title} {job.employment_type}"))
 
 
 def _csv(text: str) -> list[str]:
@@ -118,6 +114,7 @@ def cari(
     kata: list[str] = typer.Argument(None, help="Kata kunci, mis. 'data analyst'. Kosong = ikuti profil."),
     remote: bool = typer.Option(False, "--remote", help="Hanya lowongan remote."),
     magang: bool = typer.Option(False, "--magang", help="Hanya magang/internship."),
+    negara: str = typer.Option("", "--negara", help="Filter negara/lokasi, mis. 'Indonesia' atau 'Singapore'."),
     top: int = typer.Option(10, "--top", min=1, max=100, help="Jumlah hasil teratas."),
     cepat: bool = typer.Option(False, "--cepat", help="Lewati pengecekan URL."),
 ) -> None:
@@ -155,17 +152,8 @@ def cari(
             with console.status(f"Memeriksa {len(unconfirmed)} URL ..."):
                 verify_jobs(unconfirmed, ctx.store)
 
-    results = match_jobs(ctx.store, refs, ctx.settings.scoring_weights or None) if refs else []
-    rows = []
-    for ref, m in results:
-        _, job = ctx.store.get_job(ref)
-        if job.status.value in ("expired", "removed") or job.verification_status.value in ("expired", "broken"):
-            continue
-        if remote and job.work_arrangement != WorkArrangement.REMOTE:
-            continue
-        if magang and not is_intern(job):
-            continue
-        rows.append((ref, m, job))
+    rows = rank_refs(ctx.store, refs, ctx.settings.scoring_weights or None, remote=remote,
+                     internship=magang, country=negara)
 
     console.print("[bold]JOBHUNTER AI — LOWONGAN UNTUK ANDA[/bold]  [dim](skor = kecocokan, bukan peluang diterima)[/dim]")
     if rows:
@@ -349,3 +337,62 @@ def sumber_cek() -> None:
         console.print("Belum ada perusahaan terpilih. Jalankan: jobhunter sumber tambah semua")
     elif any(not r.ok for r in results):
         console.print("Hapus yang gagal dengan: jobhunter sumber hapus <id>")
+
+
+# ---------------------------------------------------------------- tambah
+@handle_errors
+def tambah(
+    url: str = typer.Argument("", help="URL lowongan yang Anda buka sendiri (portal/halaman karier mana pun)."),
+    judul: str = typer.Option("", "--judul", help="Isi manual bila halaman tidak bisa dibaca."),
+    perusahaan: str = typer.Option("", "--perusahaan"),
+    teks: Path = typer.Option(None, "--teks", exists=True, dir_okay=False, help="File deskripsi lowongan."),
+    lokasi: str = typer.Option("", "--lokasi"),
+    remote: bool = typer.Option(False, "--remote"),
+    tipe: str = typer.Option("", "--tipe", help="Mis. internship, full time."),
+) -> None:
+    """Tambahkan lowongan dari URL (JobStreet, Glints, LinkedIn, situs karier...) atau manual, lalu cocokkan."""
+    ctx = build_ctx()
+    if judul and perusahaan:
+        desc = teks.read_text(encoding="utf-8")[:50_000] if teks else ""
+        added = [add_manual(ctx.store, title=judul, company=perusahaan, url=url, description=desc,
+                            location=lokasi, employment_type=tipe, remote=remote)]
+    elif url:
+        added = capture_url(url, ctx.store)
+    else:
+        err_console.print("[red]Beri URL, atau --judul dan --perusahaan.[/red]")
+        raise typer.Exit(1)
+    rows = rank_refs(ctx.store, [c.ref for c in added], ctx.settings.scoring_weights or None) \
+        if _has_profile(ctx) else []
+    scores = {r: m for r, m, _ in rows}
+    for c in added:
+        m = scores.get(c.ref)
+        console.print(f"[green]{c.ref}[/green]  {esc(c.job.title)} — {esc(c.job.company_name)}"
+                      + (f"  skor {m.total:.0f}" if m else "") + ("" if c.is_new else "  (sudah ada, diperbarui)"))
+        if not c.structured and url and not judul:
+            console.print("  [yellow]Data terbatas[/yellow] (halaman tidak punya data lowongan terstruktur). "
+                          "Periksa: jobhunter jobs inspect " + c.ref)
+    console.print("Lamar: [bold]jobhunter lamar JOB-xxx[/bold]")
+
+
+def _has_profile(ctx) -> bool:
+    try:
+        ctx.store.get_profile()
+        return True
+    except Exception:
+        return False
+
+
+@sumber_app.command("pasang")
+def sumber_pasang(ats: str = typer.Argument(..., help="greenhouse | lever | ashby | workable"),
+                  token: list[str] = typer.Argument(..., help="Token/slug perusahaan.")) -> None:
+    """Pasang perusahaan buatan sendiri (di luar katalog), mis. `sumber pasang ashby notion`."""
+    settings = Settings.load()
+    from jobhunter.interfaces.cli.context import require_init
+
+    require_init(settings)
+    try:
+        added = add_tokens(settings, ats.lower(), token)
+    except ValueError as exc:
+        err_console.print(f"[red]{esc(str(exc))}[/red]")
+        raise typer.Exit(1) from exc
+    console.print(f"Ditambahkan ke {ats}: {', '.join(added) or '(sudah ada)'}. Tes: jobhunter sumber cek")

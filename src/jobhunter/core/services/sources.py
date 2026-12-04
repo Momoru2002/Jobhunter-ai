@@ -10,10 +10,15 @@ import httpx
 from jobhunter.config import Settings
 from jobhunter.core.domain.catalog import CATALOG, SPECIAL_SOURCES, CatalogEntry, select
 
-_CONFIG_KEY = {"greenhouse": ("greenhouse", "boards"), "lever": ("lever", "sites")}
+_CONFIG_KEY = {
+    "greenhouse": ("greenhouse", "boards"), "lever": ("lever", "sites"),
+    "ashby": ("ashby", "boards"), "workable": ("workable", "accounts"),
+}
 _CHECK_URL = {
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{t}/jobs",
     "lever": "https://api.lever.co/v0/postings/{t}?mode=json",
+    "ashby": "https://api.ashbyhq.com/posting-api/job-board/{t}",
+    "workable": "https://apply.workable.com/api/v1/widget/accounts/{t}",
 }
 
 
@@ -35,6 +40,18 @@ def add_sources(settings: Settings, keys: list[str]) -> tuple[list[CatalogEntry]
         settings.plugin_config.setdefault("remotive", {})["enabled"] = True
     settings.save()
     return entries, remotive
+
+
+def add_tokens(settings: Settings, ats: str, tokens: list[str]) -> list[str]:
+    """Pasang token perusahaan buatan sendiri (di luar katalog) untuk ATS yang didukung."""
+    if ats not in _CONFIG_KEY:
+        raise ValueError(f"ATS tidak didukung: {ats}. Pilihan: {', '.join(_CONFIG_KEY)}")
+    section, key = _CONFIG_KEY[ats]
+    current = settings.plugin_config.setdefault(section, {}).setdefault(key, [])
+    added = [t for t in (x.strip() for x in tokens) if t and t not in current]
+    current.extend(added)
+    settings.save()
+    return added
 
 
 def remove_sources(settings: Settings, keys: list[str]) -> list[str]:

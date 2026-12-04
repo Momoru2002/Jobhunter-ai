@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass, field
 
 import httpx
 
-from jobhunter.core.domain.models import MatchResult
+from jobhunter.core.domain.models import JobListing, MatchResult, WorkArrangement
 from jobhunter.core.domain.scoring import score_job
 from jobhunter.core.domain.verification import apply_url_check
 from jobhunter.core.ports.connector import ConnectorError, JobSourceConnector, SearchQuery
@@ -99,3 +100,31 @@ def match_jobs(store: Store, refs: list[str] | None = None,
         store.save_match(ref, profile_id, result)
         results.append((ref, result))
     return sorted(results, key=lambda x: x[1].total, reverse=True)
+
+
+INTERN_RE = re.compile(r"\b(intern|interns|internship|magang|trainee|apprentice)\b", re.I)
+
+
+def is_intern(job: JobListing) -> bool:
+    """Magang terdeteksi dari judul/tipe kerja saja; lowongan yang tidak menyebutnya bisa terlewat."""
+    return bool(INTERN_RE.search(f"{job.title} {job.employment_type}"))
+
+
+def rank_refs(store: Store, refs: list[str], weights: dict[str, float] | None = None, *,
+              remote: bool = False, internship: bool = False,
+              country: str = "") -> list[tuple[str, MatchResult, JobListing]]:
+    """Cocokkan lalu saring (buang kedaluwarsa/rusak, filter remote/magang/negara), urut skor."""
+    rows = []
+    for ref, m in match_jobs(store, refs, weights) if refs else []:
+        _, job = store.get_job(ref)
+        if (job.status.value in ("expired", "removed")
+                or job.verification_status.value in ("expired", "broken")):
+            continue
+        if remote and job.work_arrangement != WorkArrangement.REMOTE:
+            continue
+        if internship and not is_intern(job):
+            continue
+        if country and country.lower() not in f"{job.location} {job.country}".lower():
+            continue
+        rows.append((ref, m, job))
+    return rows
