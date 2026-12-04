@@ -12,6 +12,7 @@ from rich.markup import escape as esc
 
 from jobhunter.adapters.connectors.greenhouse import GreenhouseConnector
 from jobhunter.adapters.connectors.lever import LeverConnector
+from jobhunter.adapters.connectors.remotive import RemotiveConnector
 from jobhunter.config import Settings
 from jobhunter.core.ports.connector import JobSourceConnector
 from jobhunter.core.services.applications import ApplicationService
@@ -54,6 +55,8 @@ def available_connectors(settings: Settings) -> dict[str, JobSourceConnector]:
     lv_cfg = settings.plugin_config.get("lever", {})
     if lv_cfg.get("sites"):  # opsional: aktif hanya setelah pengguna menambahkan site
         conns["lever"] = LeverConnector(sites=lv_cfg["sites"])
+    if settings.plugin_config.get("remotive", {}).get("enabled"):
+        conns["remotive"] = RemotiveConnector()
     for pid, folder in settings.plugin_dirs.items():
         try:
             plugin = load_plugin(Path(folder), settings.trusted_plugins, settings.plugin_config.get(pid))

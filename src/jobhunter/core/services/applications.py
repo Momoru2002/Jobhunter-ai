@@ -218,6 +218,15 @@ class ApplicationService:
                 "doc_versions": sorted({(d.kind, d.version) for d in row.documents}),
             }
 
+    def list_applications(self) -> list[tuple[str, str, str, str]]:
+        """Daftar (ref, judul, perusahaan, status) semua lamaran, urut ref."""
+        with self.sf() as s:
+            rows = list(s.execute(
+                select(JobRow.ref, JobRow.data, ApplicationRow.status)
+                .join(ApplicationRow, ApplicationRow.job_id == JobRow.id).order_by(JobRow.ref)))
+        return [(ref, data.get("title", ""), data.get("company_name", ""), status)
+                for ref, data, status in rows]
+
     def stats(self) -> dict:
         with self.sf() as s:
             rows = list(s.scalars(select(ApplicationRow)))

@@ -7,7 +7,7 @@ import typer
 from jobhunter import __version__
 from jobhunter.config import Settings
 from jobhunter.core.domain.models import utcnow
-from jobhunter.interfaces.cli import application_cmd, jobs_cmd, plugin_cmd, profile_cmd
+from jobhunter.interfaces.cli import application_cmd, jobs_cmd, plugin_cmd, profile_cmd, simple_cmd
 from jobhunter.interfaces.cli.context import build_ctx, console, handle_errors
 from jobhunter.logging_setup import configure_logging
 
@@ -21,7 +21,12 @@ app.add_typer(profile_cmd.app, name="profile", help="Kelola profil kandidat (CV)
 app.add_typer(jobs_cmd.app, name="jobs", help="Lihat, simpan, dan verifikasi lowongan.")
 app.add_typer(application_cmd.app, name="application", help="Siapkan dan lacak lamaran.")
 app.add_typer(plugin_cmd.app, name="plugin", help="Kelola plugin dan sumber lowongan.")
-app.command("search")(jobs_cmd.search)
+app.command("mulai", help="Pengaturan awal lewat tanya-jawab (mulai di sini).")(simple_cmd.mulai)
+app.command("cari", help="Cari + verifikasi + cocokkan lowongan sekaligus.")(simple_cmd.cari)
+app.command("lamar", help="Siapkan, setujui, dan catat satu lamaran.")(simple_cmd.lamar)
+app.command("lacak", help="Lihat/ubah status semua lamaran.")(simple_cmd.lacak)
+app.add_typer(simple_cmd.sumber_app, name="sumber")
+app.command("search", help="(lanjutan) Cari lowongan saja.")(jobs_cmd.search)
 app.command("match")(jobs_cmd.match)
 
 

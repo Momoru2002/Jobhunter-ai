@@ -2,6 +2,17 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [SemVer](https://semver.org/lang/id/).
 
+## [0.3.0] — 2026-12-04 (alpha)
+
+### Ditambahkan
+- Perintah sederhana: `mulai` (wizard), `cari` (cari + verifikasi + cocokkan, filter `--remote`/`--magang`), `lamar` (prepare → tinjau → setujui → catat dalam satu alur, approval tetap lewat jawaban langsung pengguna), `lacak`.
+- `sumber`: katalog perusahaan bawaan (Greenhouse/Lever) per tag/id, `sumber cek` untuk tes token langsung.
+- Connector **Remotive** (feed remote publik) dengan atribusi dan satu permintaan per pencarian.
+- 10 test baru (total 113).
+
+### Catatan
+- Katalog perusahaan dan connector Remotive belum diuji ke API sungguhan.
+
 ## [0.2.0] — 2026-12-04 (alpha)
 
 ### Ditambahkan

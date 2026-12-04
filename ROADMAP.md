@@ -8,7 +8,7 @@ Fondasi, CLI, connector Greenhouse, normalisasi, dedup, verifikasi URL, parser C
 ## Berikutnya — v0.2: Discovery lebih luas (patuh ketentuan)
 - [ ] Verifikasi uji nyata connector Greenhouse terhadap API sungguhan dan perbaikan bila perlu
 - [x] Connector Lever (Postings API publik) — v0.2.0
-- [ ] Connector satu feed remote (Remotive / We Work Remotely) setelah ketentuannya ditinjau
+- [x] Feed remote Remotive (v0.3.0); We Work Remotely belum
 - [ ] Parser JSON-LD `JobPosting` untuk halaman karier perusahaan (dengan pengecekan robots)
 - [ ] Tinjauan ToS/API portal Indonesia (JobStreet, Glints, Kalibrr, Karir.com, Dealls); connector hanya jika ada jalur resmi
 - [ ] Alembic untuk migrasi skema

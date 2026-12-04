@@ -4,7 +4,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/status-alpha%20v0.2.0-orange)](DEVELOPMENT_STATUS.md)
+[![Status](https://img.shields.io/badge/status-alpha%20v0.3.0-orange)](DEVELOPMENT_STATUS.md)
 
 JobHunter AI **bukan** job portal dan bukan aplikasi web. Ini alat command-line yang berjalan di komputer Anda, menyimpan data secara lokal, dan mengikuti satu alur kerja:
 
@@ -12,7 +12,7 @@ JobHunter AI **bukan** job portal dan bukan aplikasi web. Ini alat command-line 
 Find → Verify → Understand → Match → Prepare → Approve → Apply → Track
 ```
 
-> **Status: alpha (v0.2.0).** Inti alur sudah berfungsi dan teruji (lihat [apa yang sudah ada](#status-fitur)), tetapi banyak fitur dari visi produk **belum dibangun**. README ini sengaja memisahkan keduanya dengan jelas.
+> **Status: alpha (v0.3.0).** Inti alur sudah berfungsi dan teruji (lihat [apa yang sudah ada](#status-fitur)), tetapi banyak fitur dari visi produk **belum dibangun**. README ini sengaja memisahkan keduanya dengan jelas.
 
 ---
 
@@ -51,10 +51,11 @@ Mencari kerja hari ini berarti membuka banyak situs satu per satu, menemui lowon
 
 ## Status fitur
 
-**Sudah berfungsi (diuji otomatis, 103 test):**
+**Sudah berfungsi (diuji otomatis, 113 test):**
 
 - CLI lengkap: `init`, `profile`, `search`, `jobs`, `match`, `application`, `plugin`, `report`, `data-delete`
 - Connector **Greenhouse** dan **Lever** (API publik) dengan rate limit, retry + backoff, timeout, dan isolasi error per board/site
+- Perintah sederhana `mulai`, `cari`, `lamar`, `lacak`, `sumber`; katalog perusahaan bawaan; feed remote **Remotive**
 - Ekspor CV & cover letter ke **Markdown dan DOCX**; **audit log** peristiwa lamaran
 - Normalisasi ke model lowongan standar, deteksi **duplikat** (kunci eksak, URL kanonik, kemiripan fuzzy lintas sumber)
 - **Verifikasi URL** dengan bukti tersimpan, deteksi teks "lowongan ditutup", skor kesegaran
@@ -85,34 +86,53 @@ Data disimpan di `~/.jobhunter` (ubah dengan variabel lingkungan `JOBHUNTER_HOME
 
 ## Mulai cepat
 
-```bash
-# 1. Inisialisasi dan setujui kebijakan privasi
-jobhunter init
+Lima perintah untuk pemakaian sehari-hari:
 
-# 2. Impor CV, lalu lengkapi profil (pengalaman, posisi yang dicari, izin kerja, dsb.)
+```bash
+jobhunter mulai                    # sekali saja: tanya-jawab (privasi, CV, posisi, sumber lowongan)
+jobhunter cari                     # cari + verifikasi + cocokkan, urut dari yang paling cocok
+jobhunter cari "data analyst" --remote      # sesuai pilihan Anda sendiri
+jobhunter cari --magang            # hanya magang/internship
+jobhunter lamar JOB-001            # siapkan dokumen -> tinjau -> setujui -> catat (Anda yang mengirim)
+jobhunter lacak                    # semua lamaran; ubah status: jobhunter lacak JOB-001 interview
+```
+
+Mengatur sumber lowongan:
+
+```bash
+jobhunter sumber                           # daftar perusahaan bawaan dan yang sedang dipantau
+jobhunter sumber tambah remote magang remotive   # per tag, per id perusahaan, atau 'semua'
+jobhunter sumber cek                       # tes token ke API sungguhan; hapus yang gagal
+```
+
+> Daftar perusahaan bawaan **belum diverifikasi** terhadap API sungguhan. Jalankan `jobhunter sumber cek`
+> sebelum mengandalkannya. Feed Remotive menampilkan atribusi dan hanya dipanggil sekali per pencarian.
+
+JobHunter tidak pernah mengirim lamaran. `lamar` hanya menyiapkan file (Markdown + DOCX di folder
+`dokumen/JOB-xxx`), meminta persetujuan Anda, lalu mencatat setelah Anda mengirim sendiri lewat URL lowongan.
+
+<details>
+<summary>Alur lengkap perintah lanjutan (kontrol penuh per langkah)</summary>
+
+```bash
+jobhunter init
 jobhunter profile import cv.pdf
 jobhunter profile export profile.yaml      # edit file ini
 jobhunter profile load profile.yaml
-
-# 3. Pilih perusahaan yang dipantau (board token Greenhouse, mis. dari URL boards.greenhouse.io/<token>)
 jobhunter plugin set-boards gitlab cloudflare
-jobhunter plugin set-lever <site-lever>     # opsional: sumber Lever
-
-# 4. Cari, verifikasi, dan cocokkan
+jobhunter plugin set-lever <site-lever>
 jobhunter search --role "python developer" --remote
 jobhunter jobs verify
 jobhunter match --explain
-
-# 5. Siapkan lamaran
 jobhunter application prepare JOB-001
 jobhunter application review JOB-001
 jobhunter application approve JOB-001      # menghasilkan token sekali pakai
-
-# 6. Kirim lamaran SENDIRI lewat URL lowongan, lalu catat
 jobhunter application mark-applied JOB-001 --token <token>
 jobhunter application set-status JOB-001 interview
 jobhunter report
 ```
+
+</details>
 
 ## Contoh perintah
 

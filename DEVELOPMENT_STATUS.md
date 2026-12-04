@@ -1,6 +1,6 @@
 # Status Pengembangan
 
-Terakhir diperbarui: 2026-12-04 · Versi: 0.2.0 (alpha)
+Terakhir diperbarui: 2026-12-04 · Versi: 0.3.0 (alpha)
 
 Legenda: ✅ berfungsi dan teruji · 🟡 sebagian · ❌ belum dibangun
 
@@ -9,13 +9,13 @@ Legenda: ✅ berfungsi dan teruji · 🟡 sebagian · ❌ belum dibangun
 | Milestone | Status | Catatan |
 |---|---|---|
 | M1 Foundation | ✅ | Struktur repo, config, DB SQLite, logging, CLI, interface plugin, CI. **Belum:** Alembic. |
-| M2 Job Discovery | 🟡 | 2 connector (Greenhouse + Lever, teruji dengan fixture saja). Normalisasi, dedup, verifikasi URL ✅. **Belum:** connector ke-3–5. |
+| M2 Job Discovery | 🟡 | 3 connector (Greenhouse, Lever, Remotive; teruji dengan fixture saja) + katalog perusahaan. Normalisasi, dedup, verifikasi URL ✅. **Belum:** connector ke-3–5. |
 | M3 AI Intelligence | 🟡 | Parser CV heuristik dan skor transparan ✅. **Belum:** embedding/LLM, parser pengalaman kerja. |
 | M4 Application Assistant | 🟡 | Dokumen template, guardrail, approval, tracker ✅ (mode manual). **Belum:** ekspor PDF, ATS check, mode Assisted/Authorized. |
 | M5 MCP & Extension | ❌ | Belum dimulai. |
 | M6 Production | ❌ | Belum: enkripsi, sandbox plugin, Docker, tinjauan keamanan, packaging rilis. |
 
-## Cakupan test (103 test, semua offline)
+## Cakupan test (113 test, semua offline)
 
 | Area | File | Yang diuji |
 |---|---|---|
@@ -26,11 +26,12 @@ Legenda: ✅ berfungsi dan teruji · 🟡 sebagian · ❌ belum dibangun
 | Lamaran | `tests/test_applications.py` | Seluruh approval gate, versi, pembatalan persetujuan, statistik |
 | Lever | `tests/test_lever.py` | Normalisasi, filter, limit, retry, 404/JSON rusak, idempotensi |
 | Ekspor DOCX | `tests/test_docx_export.py` | Konversi Markdown ke DOCX |
+| Perintah sederhana | `tests/test_simple_cmd.py` | mulai, cari (filter), lamar, lacak, sumber, Remotive |
 | CLI | `tests/test_cli.py` | Alur end-to-end init → … → report, penghapusan data, trust plugin |
 
 ## Belum terverifikasi
 
-- Connector Greenhouse terhadap **API produksi sungguhan** (jaringan lingkungan pengembangan memblokir; hanya respons rekaman yang diuji).
+- Connector Greenhouse, Lever, Remotive dan token di katalog terhadap **API produksi sungguhan** (jaringan lingkungan pengembangan memblokir; hanya respons rekaman yang diuji).
 - Alur CI GitHub Actions (`ci.yml` ditulis tetapi belum dijalankan di GitHub).
 - Perilaku pada Windows/macOS (dikembangkan dan diuji di Linux).
 - Parser PDF terhadap CV nyata beragam; yang diuji adalah TXT dan DOCX buatan.

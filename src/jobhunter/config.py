@@ -22,6 +22,7 @@ class Settings(BaseModel):
     plugin_paths: list[str] = Field(default_factory=list)
     plugin_config: dict[str, dict] = Field(default_factory=dict)
     scoring_weights: dict[str, float] = Field(default_factory=dict)
+    search_prefs: dict = Field(default_factory=dict)  # mis. {"magang": true} dari `jobhunter mulai`
 
     @property
     def db_path(self) -> Path:
