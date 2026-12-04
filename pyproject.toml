@@ -9,7 +9,7 @@ description = "Toolkit personal untuk pencarian kerja: discovery, verifikasi, ma
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
-authors = [{ name = "JobHunter AI contributors" }]
+authors = [{ name = "Momoru2002" }]
 keywords = ["jobs", "job-search", "cli", "plugins", "career"]
 classifiers = [
   "Development Status :: 3 - Alpha",

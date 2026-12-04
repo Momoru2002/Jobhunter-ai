@@ -3,7 +3,7 @@
 **Toolkit personal untuk mencari, memverifikasi, mencocokkan, dan melacak lamaran kerja — dari terminal, dengan kendali penuh di tangan Anda.**
 
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![License: MIT (core)](https://img.shields.io/badge/license-MIT%20(core)-green)](LICENSE)
 [![Status](https://img.shields.io/badge/status-alpha%20v0.4.0-orange)](DEVELOPMENT_STATUS.md)
 
 JobHunter AI **bukan** job portal dan bukan aplikasi web. Ini alat command-line yang berjalan di komputer Anda, menyimpan data secara lokal, dan mengikuti satu alur kerja:
@@ -65,7 +65,7 @@ Mencari kerja hari ini berarti membuka banyak situs satu per satu, menemui lowon
 - **Approval gate** + state machine lamaran + tracker + statistik
 - Sistem **plugin** (manifest, izin, persetujuan terikat checksum) dengan plugin contoh
 
-**Belum dibangun** (lihat [ROADMAP](ROADMAP.md)): mode Assisted/Authorized (pengisian form otomatis), MCP server, REST API, browser extension, background agent & notifikasi, integrasi LLM/embedding, ekspor PDF, feed remote / JSON-LD, connector portal Indonesia, enkripsi data at-rest, migrasi Alembic, PostgreSQL/pgvector, Docker.
+**Belum dibangun** (lihat [ROADMAP](ROADMAP.md)): mode Assisted/Authorized (pengisian form otomatis), REST API, browser extension, background agent & notifikasi, integrasi LLM/embedding, ekspor PDF, connector portal Indonesia, enkripsi data at-rest, migrasi Alembic, PostgreSQL/pgvector, Docker.
 
 ## Instalasi
 
@@ -242,4 +242,5 @@ Ringkasan (rincian di [ROADMAP.md](ROADMAP.md)): connector tambahan yang patuh k
 
 ## Kontribusi dan lisensi
 
-Kontribusi disambut; baca [CONTRIBUTING.md](CONTRIBUTING.md). Dirilis di bawah [lisensi MIT](LICENSE).
+Kontribusi disambut; baca [CONTRIBUTING.md](CONTRIBUTING.md). Inti dirilis di bawah [lisensi MIT](LICENSE) (c) Momoru2002. Fitur **PRO** berbayar (paket terpisah,
+repositori privat) memakai [lisensi proprietari](LICENSE-PRO.md); lihat [rencana PRO](docs/PRO_PLAN.md).

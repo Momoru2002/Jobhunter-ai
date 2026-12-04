@@ -34,3 +34,9 @@ Ikuti [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md) dan contoh di `ex
 ## Gaya kode
 
 Python 3.12+, type hints, `ruff` (lihat `pyproject.toml`). Pesan untuk pengguna ditulis dalam Bahasa Indonesia, jelas, dan menyarankan langkah perbaikan.
+
+
+## Lisensi kontribusi
+
+Kontribusi ke inti repositori ini dirilis di bawah lisensi MIT (lihat `LICENSE`). Kode **PRO** berada di
+repositori privat terpisah dan tidak menerima kontribusi eksternal (lihat `LICENSE-PRO.md`).

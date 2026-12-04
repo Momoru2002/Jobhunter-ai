@@ -33,3 +33,15 @@ yang berjalan di server kita**, yang memang punya biaya operasional.
 
 `JobSourceConnector` (core/ports) sudah menjadi kontrak sumber. Layanan PRO nantinya hanya satu connector
 baru (mis. `pro_index`) yang memakai API key pengguna, sehingga alur `cari`/MCP tidak berubah.
+
+## Lisensi dan pemisahan repositori
+
+- **Inti** (repositori publik ini): MIT, hak cipta Momoru2002. Versi yang sudah dirilis dengan MIT tidak
+  bisa ditarik kembali bagi orang yang sudah memperolehnya; perubahan lisensi hanya berlaku ke depan.
+- **PRO**: harus berada di **repositori privat terpisah** (mis. `jobhunter-pro`) dengan
+  [LICENSE-PRO.md](../LICENSE-PRO.md). Jangan mendorong kode PRO ke repositori publik: lisensi tidak
+  mencegah salinan yang sudah terlanjur terbaca.
+- PRO dipasang sebagai paket tambahan yang mendaftarkan connector/fitur lewat kontrak
+  `JobSourceConnector`, sehingga inti tidak perlu berubah.
+- Alternatif bila ingin seluruh proyek berlisensi non-bebas (mis. BSL atau source-available): bisa untuk
+  rilis berikutnya, dengan konsekuensi kontributor dan kepercayaan komunitas. Putuskan bersama konsultan hukum.
