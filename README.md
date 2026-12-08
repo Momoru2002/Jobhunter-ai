@@ -207,7 +207,7 @@ jobhunter plugin trust examples/plugins/jsonfeed    # tinjau izin lalu setujui
 
 Panduan: [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md).
 
-> **Penting:** plugin berjalan **satu proses** dengan JobHunter. Izin di manifest dipakai untuk persetujuan dan pengecekan checksum, **bukan sandbox**. Setujui hanya plugin yang kodenya Anda percayai. Lihat [SECURITY.md](SECURITY.md).
+> **Penting:** plugin berjalan di **subproses terpisah** (env bersih, batas sumber daya, hasil divalidasi), tetapi **bukan sandbox penuh** kecuali OS menyediakannya (`jobhunter plugin trust` menunjukkan apa yang aktif di mesin Anda). Tanpa sandbox OS, plugin tetap dapat membaca file Anda. Setujui hanya plugin yang kodenya Anda percayai. Lihat [SECURITY.md](SECURITY.md).
 
 ## Keterbatasan
 

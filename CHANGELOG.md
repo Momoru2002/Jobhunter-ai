@@ -10,6 +10,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - **Guardrail dokumen** kini mengekstrak klaim dari TEKS dokumen (perusahaan, jabatan, periode, pendidikan, sertifikasi, metrik angka, klaim kerja dalam prosa) dan mencocokkannya dengan profil. Klaim tak pasti → `review_required` (fail closed), dapat di-attest eksplisit (`update-doc --attest`, tercatat di audit); klaim yang bertentangan dengan profil tidak bisa di-attest. Laporan memuat rujukan bukti.
 - **Izin kerja ≠ preferensi negara ≠ remote.** Wizard `mulai` tidak lagi mengisi `work_authorizations` dari negara tujuan. Remote tidak lagi melewati cek izin kerja. Status eksplisit: `eligible`, `ineligible`, `employer_confirmation_required`, `unknown`.
 
+- **Isolasi proses plugin (M8)**: connector plugin kini berjalan di subproses (`infra/plugins/isolated.py`), tidak lagi in-process. `python -I`, env bersih (hanya `secrets` yang dideklarasikan manifest), cwd sementara, plugin dijalankan dari salinan yang checksum-nya diverifikasi (tanpa TOCTOU), `RLIMIT_AS/CPU/NOFILE/FSIZE/CORE`, timeout dinding, batas baris/total byte/jumlah item, protokol JSON-lines dengan skema ketat (`infra/plugins/protocol.py`). Keluaran plugin = data tidak tepercaya: `source` dipaksa ke id plugin, status verifikasi direset (plugin tidak bisa mengaku `source_confirmed`), URL non-http(s) dibuang, teks dipotong.
+- **Sandbox OS hanya diklaim bila terbukti saat runtime** (`infra/plugins/sandbox.py`): `unshare` memutus jaringan (diuji dengan koneksi nyata), `bwrap` memberi filesystem minimal (diuji dengan berkas kanari). `jobhunter plugin trust` menampilkan kontrol yang aktif dan peringatan jujur bila tidak ada sandbox OS.
+
 ### Ditambahkan
 - Migrasi database **Alembic** (`infra/db/migrations`): baseline 0001 (skema 0.4.0), 0002 (kunci blocking dedup). DB 0.4.0 lama diadopsi otomatis; **backup otomatis** (`jobhunter.db.bak-<waktu>-<revisi>`) sebelum migrasi pada DB berisi; galat migrasi menyebut lokasi backup.
 - `Store.list_jobs(limit, offset)`, `count_jobs`, `list_job_refs`; filter, penyembunyian duplikat, dan pagination dijalankan di SQL.
@@ -24,12 +27,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - `verify`: URL yang diblokir kebijakan keamanan dicatat sebagai bukti (`blocked_by_policy`), BUKAN ditandai rusak.
 
 ### Catatan upgrade
+- **Plugin kini berjalan di subproses.** `plugin sources` menandai plugin rusak sebagai `rusak` alih-alih gagal. Plugin yang mengandalkan env var tertentu harus mendeklarasikannya di `[permissions] secrets`. Di POSIX saja; di Windows plugin ditolak (fail closed). Setiap pencarian menambah ±0,3–0,5 dtk per plugin untuk memulai proses.
 - **Periksa `work_authorizations` di profil Anda.** Profil dari wizard lama berisi negara tujuan yang diasumsikan sebagai izin kerja. Kosongkan/perbaiki bila bukan izin kerja legal Anda; nilai kosong berarti `unknown`, bukan ditolak.
 - Dependensi baru: `alembic`.
 - `capture_url` / `verify_jobs` menerima `resolver=` (injeksi DNS untuk tes). Injeksi `transport=` tidak lagi melewati pemeriksaan DNS.
 
 ### Belum selesai
-- Isolasi proses plugin (plugin masih in-process; lihat docs/CORE_ENGINE_PLAN.md).
+- Pembatasan jaringan per host (allowlist) untuk plugin: belum ada; hanya "putus total" atau "tidak dibatasi".
+- Jalur `bwrap` belum teruji di mesin pengembangan (tidak terpasang); aktif hanya bila probe runtime lulus.
+- Landlock belum diimplementasikan.
 
 ## [0.4.0] — 2026-12-04 (alpha)
 

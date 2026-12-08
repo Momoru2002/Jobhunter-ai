@@ -199,7 +199,7 @@ jobhunter plugin trust examples/plugins/jsonfeed    # tinjau izin lalu setujui
 
 Panduan: [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md).
 
-> **Penting:** plugin berjalan **satu proses** dengan JobHunter. Izin di manifest dipakai untuk persetujuan dan pengecekan checksum, **bukan sandbox**. Setujui hanya plugin yang kodenya Anda percayai. Lihat [SECURITY.md](SECURITY.md).
+> **Penting:** plugin berjalan di **subproses terpisah** (env bersih, batas sumber daya, hasil divalidasi), tetapi **bukan sandbox penuh** kecuali OS menyediakannya (`jobhunter plugin trust` menunjukkan apa yang aktif di mesin Anda). Tanpa sandbox OS, plugin tetap dapat membaca file Anda. Setujui hanya plugin yang kodenya Anda percayai. Lihat [SECURITY.md](SECURITY.md).
 
 ## Keterbatasan
 
@@ -1197,7 +1197,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [S
 - 92 test otomatis (offline).
 
 ### Keterbatasan diketahui
-Lihat bagian *Keterbatasan* di [README](README.md) dan [SECURITY.md](SECURITY.md). Highlight: connector belum diuji ke API sungguhan, data tidak dienkripsi, plugin tidak di-sandbox, belum ada MCP/API/extension/mode otomatis.
+Lihat bagian *Keterbatasan* di [README](README.md) dan [SECURITY.md](SECURITY.md). Highlight: connector belum diuji ke API sungguhan, data tidak dienkripsi, plugin hanya terisolasi sebatas proses kecuali OS menyediakan sandbox, belum ada MCP/API/extension/mode otomatis.
 
 
 ---
@@ -1226,7 +1226,7 @@ JobHunter AI menangani data pribadi (CV, kontak, riwayat lamaran). Dokumen ini m
 ## Yang belum ada — baca sebelum memakai
 
 - **Tidak ada enkripsi at-rest.** Profil, dokumen, dan lowongan tersimpan sebagai teks biasa di SQLite (`~/.jobhunter/jobhunter.db`). Lindungi dengan enkripsi disk sistem operasi; jangan pakai di komputer bersama.
-- **Plugin tidak di-sandbox.** Plugin berjalan di proses yang sama dan dapat mengeksekusi kode Python apa pun. Izin di manifest tidak dipaksakan oleh OS. Setujui hanya plugin yang kodenya Anda baca.
+- **Plugin berjalan di subproses terisolasi, tetapi BUKAN sandbox penuh kecuali OS menyediakannya.** Selalu dipaksakan: `python -I`, env bersih (tanpa secret kecuali yang dideklarasikan di manifest dan Anda setujui), folder kerja sementara, batas memori/CPU/berkas/waktu, batas baris/total/jumlah item, hasil divalidasi sebagai data tidak tepercaya. Dipaksakan HANYA bila terdeteksi dan lulus uji saat runtime (lihat `jobhunter plugin trust`): pemutusan jaringan (`unshare`/`bwrap`, untuk plugin yang tidak mendeklarasikan jaringan) dan filesystem minimal (`bwrap`). Tanpa itu, plugin tetap berjalan sebagai Anda dan dapat membaca file Anda: itu batas kepercayaan, bukan kontrol keamanan. Daftar host jaringan di manifest TIDAK dipaksakan per host. Setujui hanya plugin yang kodenya Anda baca.
 - **Audit log belum aktif.** Tabel ada, tetapi belum ditulis; riwayat lamaran tersimpan di `application_events`.
 - **Belum ada keyring OS** untuk rahasia (belum ada fitur yang memerlukannya).
 - **Belum ada REST API/MCP**, sehingga belum ada autentikasi API. Saat dibangun, API harus terikat ke `127.0.0.1` dan memakai token lokal (lihat [docs/API_MCP_SPEC.md](docs/API_MCP_SPEC.md)).

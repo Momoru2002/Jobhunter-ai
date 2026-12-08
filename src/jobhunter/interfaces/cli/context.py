@@ -20,7 +20,8 @@ from jobhunter.core.ports.connector import JobSourceConnector
 from jobhunter.core.services.applications import ApplicationService
 from jobhunter.core.services.store import NotFound, Store
 from jobhunter.infra.db.session import init_db, make_engine, make_session_factory
-from jobhunter.infra.plugins.loader import PluginError, load_plugin
+from jobhunter.infra.plugins.isolated import IsolatedConnector
+from jobhunter.infra.plugins.loader import PluginError
 
 console = Console()
 err_console = Console(stderr=True)
@@ -64,13 +65,10 @@ def available_connectors(settings: Settings) -> dict[str, JobSourceConnector]:
     if settings.plugin_config.get("remotive", {}).get("enabled"):
         conns["remotive"] = RemotiveConnector()
     for pid, folder in settings.plugin_dirs.items():
-        try:
-            plugin = load_plugin(Path(folder), settings.trusted_plugins, settings.plugin_config.get(pid))
+        try:  # plugin pihak ketiga SELALU di subproses terisolasi (M8), tidak pernah in-process
+            conns[pid] = IsolatedConnector(Path(folder), settings.trusted_plugins, settings.plugin_config.get(pid))
         except PluginError as exc:
             err_console.print(f"[yellow]Plugin '{pid}' dilewati:[/yellow] {exc}")
-            continue
-        if isinstance(plugin.instance, JobSourceConnector):
-            conns[pid] = plugin.instance
     return {k: v for k, v in conns.items() if k not in settings.disabled_sources}
 
 

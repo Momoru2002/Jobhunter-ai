@@ -5,8 +5,10 @@ from pathlib import Path
 import typer
 
 from jobhunter.config import Settings
+from jobhunter.core.ports.connector import ConnectorError
 from jobhunter.infra.plugins.loader import PluginError
 from jobhunter.infra.plugins.manifest import ManifestError, directory_checksum, load_manifest
+from jobhunter.infra.plugins.sandbox import detect_sandbox
 from jobhunter.interfaces.cli.context import (
     available_connectors,
     console,
@@ -24,7 +26,11 @@ def sources() -> None:
     require_init(settings)
     active = available_connectors(settings)
     for name, conn in active.items():
-        caps = conn.capabilities()
+        try:
+            caps = conn.capabilities()
+        except ConnectorError as exc:
+            console.print(f"[red]rusak[/red]      {name:<20} {exc}")
+            continue
         console.print(f"[green]aktif[/green]      {name:<20} akses: {caps.access_method}")
     for name in settings.disabled_sources:
         console.print(f"[yellow]nonaktif[/yellow]   {name}")
@@ -87,9 +93,24 @@ def trust(path: Path = typer.Argument(..., exists=True, file_okay=False)) -> Non
                   f"Secret: {', '.join(p.secrets) or '-'}  |  Browser: {p.browser}")
     if m.compliance:
         console.print(f"Akses: {m.compliance.access_method}  |  Ketentuan: {m.compliance.terms_url or '(tidak dicantumkan)'}")
-    console.print("[yellow]PERINGATAN:[/yellow] plugin berjalan satu proses dengan JobHunter dan dapat mengeksekusi kode "
-                  "Python apa pun (izin di manifest tidak dipaksakan oleh OS). Setujui hanya jika Anda sudah membaca kodenya "
-                  "atau memercayai pembuatnya.")
+    sb = detect_sandbox()
+    console.print("[bold]Isolasi saat plugin dijalankan[/bold]")
+    console.print("  [green]aktif[/green]   subproses terpisah, env bersih (tanpa secret kecuali yang dideklarasikan), "
+                  "folder kerja sementara, batas memori/CPU/berkas/waktu, hasil divalidasi sebagai data tidak tepercaya")
+    if sb.network_isolation:
+        net = "diputus total" if not p.network else "TIDAK dibatasi per host (plugin mendeklarasikan jaringan)"
+        console.print(f"  [green]aktif[/green]   isolasi jaringan OS ({sb.mechanism}): {net}")
+    else:
+        console.print("  [red]tidak ada[/red] isolasi jaringan: daftar host di manifest TIDAK dipaksakan")
+    if sb.filesystem_isolation:
+        console.print(f"  [green]aktif[/green]   isolasi filesystem OS ({sb.mechanism}): hanya path minimal yang terbaca")
+    else:
+        console.print("  [red]tidak ada[/red] isolasi filesystem: plugin tetap berjalan sebagai Anda dan DAPAT membaca "
+                      "file Anda (mis. CV, ~/.ssh)")
+    if not (sb.network_isolation and sb.filesystem_isolation):
+        console.print("[yellow]PERINGATAN:[/yellow] tanpa sandbox OS penuh, isolasi ini adalah batas kepercayaan, BUKAN "
+                      "kontrol keamanan terhadap kode yang sengaja berniat jahat. Setujui hanya jika Anda sudah membaca "
+                      "kodenya atau memercayai pembuatnya.")
     if not typer.confirm("Setujui plugin ini?"):
         raise typer.Exit(1)
     settings.trusted_plugins[m.id] = directory_checksum(path)

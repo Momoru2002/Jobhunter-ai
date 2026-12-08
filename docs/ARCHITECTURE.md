@@ -27,7 +27,7 @@ src/jobhunter/
 │   └── parsers/cv_parser.py
 ├── infra/
 │   ├── db/                    SQLAlchemy models + session (SQLite)
-│   └── plugins/               manifest + loader (+ checksum/trust)
+│   └── plugins/               manifest + loader (+ checksum/trust) + isolated (subproses) + sandbox + protocol
 └── interfaces/cli/            Typer: app, context, *_cmd
 ```
 

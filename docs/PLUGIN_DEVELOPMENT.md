@@ -72,7 +72,7 @@ class KelasConnector(JobSourceConnector):
 2. Plugin **harus disetujui** pengguna (`jobhunter plugin trust`); persetujuan terikat pada **checksum seluruh isi folder**. Mengubah satu byte membuat plugin ditolak sampai disetujui ulang.
 3. Kelas harus turunan `JobSourceConnector`.
 4. `capabilities().auto_submit=True` ditolak kecuali manifest juga mendeklarasikannya.
-5. Error saat memuat/menjalankan plugin ditangkap di batas core; satu plugin rusak tidak menjatuhkan pencarian lain.
+5. Error/crash/timeout plugin terkurung di subproses dan dilaporkan sebagai galat sumber; satu plugin rusak tidak menjatuhkan pencarian lain.
 
 ## Kewajiban Anda sebagai pembuat connector
 
@@ -83,4 +83,13 @@ class KelasConnector(JobSourceConnector):
 
 ## Keterbatasan keamanan
 
-Plugin dijalankan **di proses yang sama**. Izin di manifest adalah pernyataan yang ditinjau pengguna, bukan batasan yang dipaksakan sistem operasi. Pengguna sebaiknya hanya menyetujui plugin yang kodenya sudah dibaca. Isolasi subprocess + allowlist jaringan ada di [ROADMAP](../ROADMAP.md).
+Plugin dijalankan di **subproses terisolasi** (bukan in-process). Yang selalu berlaku untuk kode Anda:
+
+- `python -I`; **env bersih** — `os.environ` hanya berisi PATH/HOME/TMPDIR/LANG dan variabel yang Anda deklarasikan di `[permissions] secrets` (disetujui pengguna). Jangan mengandalkan env lain.
+- cwd = folder sementara yang dihapus setelah selesai; folder plugin adalah **salinan** (jangan menulis ke sana).
+- Batas default: 2 GiB address space, 30 dtk CPU, 60 dtk waktu dinding, 128 file terbuka, berkas ≤ 16 MiB, baris protokol ≤ 1 MiB, total output ≤ 32 MiB, ≤ 1000 item per pencarian.
+- `print()` dan stdout diarahkan ke stderr (protokol memakai kanal privat); stdin kosong.
+- Hasil `normalize()` divalidasi ulang oleh induk: `source` dipaksa ke id plugin, status verifikasi direset (hanya induk yang memverifikasi), URL harus `http(s)`, `description` dipotong 100.000 karakter.
+- Plugin yang tidak mendeklarasikan `network` dijalankan **tanpa jaringan** bila OS menyediakan pemutusan jaringan yang lulus uji (lihat `jobhunter plugin trust`).
+
+Yang TIDAK dijamin: tanpa `bubblewrap`, filesystem tidak terisolasi (plugin berjalan sebagai pengguna dan dapat membaca file Anda), dan host di `permissions.network` tidak dipaksakan per host. Izin di manifest tetap pernyataan yang ditinjau pengguna. Hanya setujui plugin yang kodenya sudah dibaca. Hanya POSIX.
