@@ -9,6 +9,7 @@ from jobhunter.adapters.connectors.greenhouse import GreenhouseConnector
 from jobhunter.core.domain.models import VerificationStatus, WorkArrangement
 from jobhunter.core.ports.connector import ConnectorError, SearchQuery
 from jobhunter.core.services.search import run_search, verify_jobs
+from tests.conftest import public_resolver
 
 
 async def _no_sleep(_):  # test tidak boleh menunggu
@@ -121,7 +122,7 @@ def test_cross_source_duplicate_is_grouped(store, job):
 def test_verify_jobs_records_evidence(store, job):
     ref, _ = store.upsert_job(job)
     transport = httpx.MockTransport(lambda r: httpx.Response(200, text="Apply here"))
-    out = verify_jobs([ref], store, transport=transport, delay=0)
+    out = verify_jobs([ref], store, transport=transport, delay=0, resolver=public_resolver)
     assert out[0][1].startswith("source_confirmed") or out[0][1].startswith("url_alive")
     _, saved = store.get_job(ref)
     assert saved.verification_evidence["http_status"] == 200 and saved.last_checked_at
@@ -130,5 +131,5 @@ def test_verify_jobs_records_evidence(store, job):
 def test_verify_jobs_detects_closed_page(store, job):
     ref, _ = store.upsert_job(job)
     transport = httpx.MockTransport(lambda r: httpx.Response(200, text="This job is closed"))
-    verify_jobs([ref], store, transport=transport, delay=0)
+    verify_jobs([ref], store, transport=transport, delay=0, resolver=public_resolver)
     assert store.get_job(ref)[1].status.value == "expired"

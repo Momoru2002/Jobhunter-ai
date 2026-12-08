@@ -7,18 +7,36 @@ on:
 
 jobs:
   test:
+    name: test (py${{ matrix.python-version }}, extras=${{ matrix.extras }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.12", "3.13"]
+        # "core" = tanpa SDK MCP (tes MCP yang butuh SDK di-skip); "full" = semua extra, MCP wajib ada.
+        extras: ["docs,dev", "docs,dev,mcp"]
+    env:
+      JOBHUNTER_REQUIRE_MCP: ${{ contains(matrix.extras, 'mcp') && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install
-        run: pip install -e ".[docs,dev]"
+        run: pip install -e ".[${{ matrix.extras }}]"
       - name: Lint
         run: ruff check .
       - name: Test (offline, tanpa jaringan eksternal)
         run: pytest
+
+  audit:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[docs,mcp]" pip-audit
+      # Triase: temuan High/Critical pada dependency runtime memblokir rilis; lihat SECURITY.md.
+      - run: pip-audit --skip-editable

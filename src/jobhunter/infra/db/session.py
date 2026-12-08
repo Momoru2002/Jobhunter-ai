@@ -20,7 +20,13 @@ def make_engine(db_path: Path | str) -> Engine:
 
 
 def init_db(engine: Engine) -> None:
-    Base.metadata.create_all(engine)
+    """DB berkas: lewat migrasi Alembic (dengan backup). DB in-memory (tes): create_all langsung."""
+    if engine.url.database in (None, "", ":memory:"):
+        Base.metadata.create_all(engine)
+        return
+    from jobhunter.infra.db.migrate import run_migrations
+
+    run_migrations(engine)
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:

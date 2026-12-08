@@ -42,6 +42,15 @@ class VisaSponsorship(StrEnum):
     UNKNOWN = "unknown"
 
 
+class Eligibility(StrEnum):
+    """Kelayakan legal bekerja — terpisah dari relevansi pekerjaan. Tidak pernah ditebak positif."""
+
+    ELIGIBLE = "eligible"
+    INELIGIBLE = "ineligible"
+    EMPLOYER_CONFIRMATION_REQUIRED = "employer_confirmation_required"
+    UNKNOWN = "unknown"
+
+
 class JobListing(BaseModel):
     """Struktur standar lowongan setelah normalisasi."""
 
@@ -125,7 +134,10 @@ class CandidateProfile(BaseModel):
     work_arrangements: list[WorkArrangement] = Field(default_factory=list)
     salary_min: float | None = None
     currency: str = ""
-    work_authorizations: list[str] = Field(default_factory=list)  # kode negara
+    residence_country: str = ""  # tempat tinggal saat ini; BUKAN bukti izin kerja
+    # Negara tempat kandidat berhak bekerja secara legal (warga negara/izin kerja/visa), dideklarasikan
+    # eksplisit oleh pengguna. Jangan diisi dari preferred_countries atau dari status remote.
+    work_authorizations: list[str] = Field(default_factory=list)
     relocation_ok: bool = False
 
     @property
@@ -147,6 +159,8 @@ class MatchResult(BaseModel):
     total: float  # 0..100
     components: list[ComponentScore]
     blockers: list[str] = Field(default_factory=list)
+    eligibility: Eligibility = Eligibility.UNKNOWN
+    eligibility_note: str = ""
     matched_skills: list[str] = Field(default_factory=list)
     missing_skills: list[str] = Field(default_factory=list)
     reasons_apply: list[str] = Field(default_factory=list)

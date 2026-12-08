@@ -51,7 +51,7 @@ def run(*args, input=None):
 
 def setup_user(env):
     cv = str(FIXTURES / "cv_sample.txt")
-    answers = ["y", cv, "python developer", "4", "Indonesia", "n", "gitlab", "n"]
+    answers = ["y", cv, "python developer", "4", "Indonesia", "", "", "n", "gitlab", "n"]
     code, out = run("mulai", input="\n".join(answers) + "\n")
     assert code == 0, out
     return out
@@ -64,6 +64,14 @@ def test_mulai_wizard_creates_profile_and_sources(env):
     assert s.plugin_config["greenhouse"]["boards"] == ["gitlab"]
     code, out = run("profile", "show")
     assert code == 0 and "Budi Santoso" in out and "python developer" in out
+
+
+def test_onboarding_never_infers_work_authorization_from_target_countries(env):
+    setup_user(env)  # negara tujuan "Indonesia", izin kerja dikosongkan pengguna
+    code, out = run("profile", "show")
+    from jobhunter.interfaces.cli.context import build_ctx
+    _, p = build_ctx().store.get_profile()
+    assert p.preferred_countries == ["indonesia"] and p.work_authorizations == []
 
 
 def test_cari_default_uses_profile_roles_and_ranks(env):
@@ -181,6 +189,7 @@ async def _drain(conn):
 
 def test_tambah_manual_and_url_and_negara_filter(env, monkeypatch):
     from jobhunter.interfaces.cli import simple_cmd
+    from tests.conftest import public_resolver
 
     setup_user(env)
     code, out = run("tambah", "--judul", "Data Intern", "--perusahaan", "Foo", "--remote", "--tipe", "internship",
@@ -191,7 +200,8 @@ def test_tambah_manual_and_url_and_negara_filter(env, monkeypatch):
             '"employmentType":"INTERN","description":"Python"}</script>')
     original = simple_cmd.capture_url
     monkeypatch.setattr(simple_cmd, "capture_url", lambda u, s: original(
-        u, s, transport=httpx.MockTransport(lambda r: httpx.Response(200, text=page))))
+        u, s, resolver=public_resolver,
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, text=page))))
     code, out = run("tambah", "https://jobs.example.com/x")
     assert code == 0 and "Magang Backend" in out
     code, out = run("tambah", "http://localhost/x")

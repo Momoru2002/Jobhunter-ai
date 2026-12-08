@@ -20,6 +20,7 @@ JobHunter AI menangani data pribadi (CV, kontak, riwayat lamaran). Dokumen ini m
 ## Yang belum ada — baca sebelum memakai
 
 - **Tidak ada enkripsi at-rest.** Profil, dokumen, dan lowongan tersimpan sebagai teks biasa di SQLite (`~/.jobhunter/jobhunter.db`). Lindungi dengan enkripsi disk sistem operasi; jangan pakai di komputer bersama.
+- **Pengambilan URL**: semua fetch eksternal lewat `SafeFetcher` (IP publik saja, pin IP anti DNS-rebinding, redirect divalidasi per hop, batas byte terdekompresi). Connector bawaan hanya menghubungi host API tetap; plugin yang membuat klien HTTP sendiri TIDAK dilindungi.
 - **Plugin tidak di-sandbox.** Plugin berjalan di proses yang sama dan dapat mengeksekusi kode Python apa pun. Izin di manifest tidak dipaksakan oleh OS. Setujui hanya plugin yang kodenya Anda baca.
 - **Audit log belum aktif.** Tabel ada, tetapi belum ditulis; riwayat lamaran tersimpan di `application_events`.
 - **Belum ada keyring OS** untuk rahasia (belum ada fitur yang memerlukannya).

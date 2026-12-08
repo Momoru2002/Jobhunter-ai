@@ -106,6 +106,7 @@ def match(
                 console.print(f"      {c.name:<18}{val:>5}  (bobot {c.weight:.2f})  {esc(c.detail)}")
             if m.missing_skills:
                 console.print(f"      Skill belum dimiliki: {esc(', '.join(m.missing_skills))}")
+            console.print(f"      Kelayakan kerja: {m.eligibility.value} — {esc(m.eligibility_note)}")
             for b in m.blockers:
                 console.print(f"      [red]Blocker:[/red] {esc(b)}")
     if not shown:

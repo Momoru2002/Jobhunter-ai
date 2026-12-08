@@ -7,9 +7,12 @@ sekadar pengurangan skor. Tidak ada LLM yang menentukan angka akhir.
 
 from __future__ import annotations
 
+import math
+
 from jobhunter.core.domain.models import (
     CandidateProfile,
     ComponentScore,
+    Eligibility,
     JobListing,
     MatchResult,
     WorkArrangement,
@@ -24,8 +27,9 @@ DEFAULT_WEIGHTS: dict[str, float] = {
     "location": 0.15,
     "salary": 0.05,
     "language": 0.05,
-    "work_authorization": 0.05,
 }
+# Kunci lama dari konfigurasi versi <=0.4: kelayakan kini dilaporkan terpisah dari skor relevansi.
+LEGACY_IGNORED_WEIGHTS = frozenset({"work_authorization"})
 
 _DEGREE_LEVEL = {
     "sma": 1, "smk": 1, "high school": 1,
@@ -34,6 +38,28 @@ _DEGREE_LEVEL = {
     "s2": 4, "master": 4, "magister": 4, "msc": 4,
     "s3": 5, "phd": 5, "doctor": 5, "doktor": 5,
 }
+
+
+class InvalidWeights(ValueError):
+    """Konfigurasi ``scoring_weights`` tidak valid."""
+
+
+def validate_weights(weights: dict | None) -> dict[str, float]:
+    """Bobot efektif (default + override), atau InvalidWeights dengan pesan yang bisa ditindaklanjuti."""
+    merged = dict(DEFAULT_WEIGHTS)
+    valid = ", ".join(DEFAULT_WEIGHTS)
+    for key, val in (weights or {}).items():
+        if key in LEGACY_IGNORED_WEIGHTS:
+            continue
+        if key not in DEFAULT_WEIGHTS:
+            raise InvalidWeights(
+                f"scoring_weights: kunci '{key}' tidak dikenal. Kunci valid: {valid}")
+        if isinstance(val, bool) or not isinstance(val, int | float) or not math.isfinite(val) or val < 0:
+            raise InvalidWeights(f"scoring_weights.{key}: harus angka hingga >= 0, bukan {val!r}")
+        merged[key] = float(val)
+    if sum(merged.values()) <= 0:
+        raise InvalidWeights("scoring_weights: total bobot harus > 0 (minimal satu komponen positif)")
+    return merged
 
 
 def _degree_level(text: str) -> int | None:
@@ -162,23 +188,33 @@ def _language(profile: CandidateProfile, job: JobListing) -> ComponentScore:
                           detail=f"{len(need & mine)}/{len(need)} bahasa yang diminta dikuasai.")
 
 
-def _authorization(profile: CandidateProfile, job: JobListing) -> tuple[ComponentScore, str | None]:
+def assess_eligibility(profile: CandidateProfile, job: JobListing) -> tuple[Eligibility, str, str | None]:
+    """Kelayakan legal bekerja → (status, penjelasan, blocker). Murni dari izin kerja yang DIDEKLARASIKAN.
+
+    Preferensi negara dan status remote tidak pernah dianggap izin kerja. Bila ragu → UNKNOWN.
+    """
     if not job.country:
-        return ComponentScore(name="work_authorization", score=None, weight=0,
-                              detail="Negara lowongan tidak diketahui."), None
+        return (Eligibility.UNKNOWN,
+                "Negara perekrut/pemberi kerja tidak diketahui; kelayakan tidak dapat ditentukan.", None)
     if not profile.work_authorizations:
-        return ComponentScore(name="work_authorization", score=None, weight=0,
-                              detail="Izin kerja kandidat belum diisi."), None
+        return (Eligibility.UNKNOWN,
+                "Izin kerja legal belum dideklarasikan di profil (work_authorizations).", None)
     auth = {normalize_text(c) for c in profile.work_authorizations}
-    if normalize_text(job.country) in auth or job.work_arrangement == WorkArrangement.REMOTE:
-        return ComponentScore(name="work_authorization", score=1.0, weight=0,
-                              detail="Izin kerja sesuai negara lowongan."), None
-    if job.visa_sponsorship.value == "yes":
-        return ComponentScore(name="work_authorization", score=0.7, weight=0,
-                              detail="Tanpa izin kerja, tetapi ada sponsor visa."), None
+    if normalize_text(job.country) in auth:
+        return Eligibility.ELIGIBLE, f"Izin kerja terdeklarasi mencakup {job.country}.", None
+    remote = job.work_arrangement == WorkArrangement.REMOTE
+    if job.visa_sponsorship.value == "yes" or remote:
+        why = "ada sponsor visa" if job.visa_sponsorship.value == "yes" else "pekerjaan remote lintas negara"
+        return (Eligibility.EMPLOYER_CONFIRMATION_REQUIRED,
+                f"Tidak ada izin kerja terdeklarasi untuk {job.country}; {why}. "
+                "Konfirmasikan ke perusahaan sebelum melamar.", None)
     blocker = (f"Tidak ada izin kerja untuk {job.country} dan sponsor visa "
                f"{'tidak tersedia' if job.visa_sponsorship.value == 'no' else 'tidak diketahui'}.")
-    return ComponentScore(name="work_authorization", score=0.0, weight=0, detail=blocker), blocker
+    return Eligibility.INELIGIBLE, blocker, blocker
+
+
+_ELIGIBILITY_SCORE = {Eligibility.ELIGIBLE: 1.0, Eligibility.EMPLOYER_CONFIRMATION_REQUIRED: 0.5,
+                      Eligibility.INELIGIBLE: 0.0, Eligibility.UNKNOWN: None}
 
 
 def score_job(
@@ -188,9 +224,12 @@ def score_job(
     *,
     job_ref: str | None = None,
 ) -> MatchResult:
-    w = {**DEFAULT_WEIGHTS, **(weights or {})}
+    w = validate_weights(weights)
     skills_c, matched, missing = _skills(profile, job)
-    auth_c, blocker = _authorization(profile, job)
+    elig, elig_note, blocker = assess_eligibility(profile, job)
+    # Komponen informatif saja (bobot 0): kelayakan tidak menaikkan/menurunkan skor relevansi.
+    auth_c = ComponentScore(name="work_authorization", score=_ELIGIBILITY_SCORE[elig], weight=0,
+                            detail=elig_note)
     comps = [skills_c, _title(profile, job), _experience(profile, job), _education(profile, job),
              _location(profile, job), _salary(profile, job), _language(profile, job), auth_c]
     comps = [c.model_copy(update={"weight": w.get(c.name, 0.0)}) for c in comps]
@@ -213,6 +252,8 @@ def score_job(
         total=round(total, 1),
         components=comps,
         blockers=[blocker] if blocker else [],
+        eligibility=elig,
+        eligibility_note=elig_note,
         matched_skills=matched,
         missing_skills=missing,
         reasons_apply=reasons_apply,

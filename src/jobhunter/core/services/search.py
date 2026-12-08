@@ -11,11 +11,19 @@ import httpx
 
 from jobhunter.core.domain.models import JobListing, MatchResult, WorkArrangement
 from jobhunter.core.domain.scoring import score_job
-from jobhunter.core.domain.verification import apply_url_check
+from jobhunter.core.domain.verification import apply_blocked_url, apply_url_check
 from jobhunter.core.ports.connector import ConnectorError, JobSourceConnector, SearchQuery
 from jobhunter.core.services.store import Store
+from jobhunter.infra.security.safe_http import (
+    FetchError,
+    FetchPolicy,
+    Resolver,
+    SafeFetcher,
+    UrlPolicyError,
+)
 
 log = logging.getLogger("jobhunter.search")
+VERIFY_MAX_BYTES = 200_000
 
 
 @dataclass
@@ -61,29 +69,35 @@ def run_search(connectors: list[JobSourceConnector], query: SearchQuery, store: 
     return summary
 
 
-async def _verify_one(client: httpx.AsyncClient, store: Store, ref: str) -> tuple[str, str]:
+async def _verify_one(fetcher: SafeFetcher, store: Store, ref: str) -> tuple[str, str]:
     _, job = store.get_job(ref)
     if not job.application_url:
         return ref, "tidak ada URL"
     try:
-        resp = await client.get(job.application_url, follow_redirects=True)
-        checked = apply_url_check(job, resp.status_code, resp.text[:200_000])
-    except httpx.HTTPError as exc:
+        resp = await fetcher.fetch(job.application_url)
+        checked = apply_url_check(job, resp.status_code, resp.text)
+    except UrlPolicyError as exc:
+        store.update_job_listing(ref, apply_blocked_url(job, str(exc)))
+        return ref, f"diblokir: {exc}"
+    except FetchError as exc:
         checked = apply_url_check(job, None, error=str(exc))
     store.update_job_listing(ref, checked)
     return ref, f"{checked.verification_status.value}/{checked.status.value}"
 
 
 def verify_jobs(refs: list[str], store: Store, transport: httpx.AsyncBaseTransport | None = None,
-                timeout: float = 15.0, delay: float = 0.5) -> list[tuple[str, str]]:
+                timeout: float = 15.0, delay: float = 0.5,
+                resolver: Resolver | None = None) -> list[tuple[str, str]]:
+    """Verifikasi URL lowongan lewat SafeFetcher yang sama dengan capture (anti-SSRF, batas byte)."""
     async def _go():
         out = []
-        async with httpx.AsyncClient(timeout=timeout, transport=transport,
-                                     headers={"User-Agent": "jobhunter-ai/0.1"}) as client:
+        policy = FetchPolicy(max_bytes=VERIFY_MAX_BYTES, timeout=timeout,
+                             user_agent="jobhunter-ai/0.5 (verifikasi tautan lowongan)")
+        async with SafeFetcher(policy, resolver=resolver, transport=transport) as fetcher:
             for i, ref in enumerate(refs):
                 if i:
                     await asyncio.sleep(delay)
-                out.append(await _verify_one(client, store, ref))
+                out.append(await _verify_one(fetcher, store, ref))
         return out
 
     return asyncio.run(_go())
@@ -93,7 +107,7 @@ def match_jobs(store: Store, refs: list[str] | None = None,
                weights: dict[str, float] | None = None) -> list[tuple[str, MatchResult]]:
     profile_id, profile = store.get_profile()
     results = []
-    targets = refs or [row.ref for row, _ in store.list_jobs()]
+    targets = refs or store.list_job_refs()
     for ref in targets:
         _, job = store.get_job(ref)
         result = score_job(job, profile, weights, job_ref=ref)

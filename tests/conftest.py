@@ -67,5 +67,13 @@ def greenhouse_payload() -> dict:
     return json.loads((FIXTURES / "greenhouse_board.json").read_text(encoding="utf-8"))
 
 
+PUBLIC_IP = "93.184.216.34"
+
+
+async def public_resolver(host: str, port: int) -> list[str]:
+    """Resolver DNS tiruan: semua nama -> satu IP publik (tes tidak boleh memakai DNS sungguhan)."""
+    return [PUBLIC_IP]
+
+
 def mock_transport(handler) -> httpx.MockTransport:
     return httpx.MockTransport(handler)

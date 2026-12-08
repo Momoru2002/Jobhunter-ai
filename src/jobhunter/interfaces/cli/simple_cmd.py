@@ -41,6 +41,12 @@ MODE_CHOICES = {"1": [WorkArrangement.REMOTE], "2": [WorkArrangement.HYBRID, Wor
                 "3": [WorkArrangement.ONSITE], "4": []}
 
 
+ELIGIBILITY_LABEL = {
+    "eligible": "ya", "ineligible": "[red]tidak[/red]",
+    "employer_confirmation_required": "[yellow]tanya perusahaan[/yellow]", "unknown": "[dim]belum jelas[/dim]",
+}
+
+
 def _csv(text: str) -> list[str]:
     return [x.strip() for x in text.split(",") if x.strip()]
 
@@ -89,7 +95,12 @@ def mulai() -> None:
         profile.work_arrangements = MODE_CHOICES.get(mode.strip(), [])
         countries = [c.lower() for c in _csv(typer.prompt("Negara tujuan", default="Indonesia"))]
         profile.preferred_countries = countries
-        profile.work_authorizations = countries  # asumsi: izin kerja di negara tujuan; ubah di profile.yaml
+        # Negara tujuan ≠ izin kerja. Izin kerja legal hanya diisi bila pengguna menyatakannya sendiri.
+        profile.residence_country = typer.prompt(
+            "Negara tempat tinggal saat ini (boleh kosong)", default="", show_default=False).strip().lower()
+        profile.work_authorizations = [c.lower() for c in _csv(typer.prompt(
+            "Negara tempat Anda berhak bekerja secara legal (warga negara/izin kerja/visa), pisahkan koma. "
+            "Kosongkan bila tidak yakin", default="", show_default=False))]
         ctx.store.save_profile(profile)
         console.print("[green]Profil disimpan.[/green]")
 
@@ -158,12 +169,13 @@ def cari(
     console.print("[bold]JOBHUNTER AI — LOWONGAN UNTUK ANDA[/bold]  [dim](skor = kecocokan, bukan peluang diterima)[/dim]")
     if rows:
         t = Table()
-        for col in ("Ref", "Skor", "Posisi", "Perusahaan", "Lokasi", "Remote", "Status"):
+        for col in ("Ref", "Skor", "Posisi", "Perusahaan", "Lokasi", "Remote", "Izin kerja", "Status"):
             t.add_column(col)
         for ref, m, job in rows[:top]:
             status = "[red]BLOCKER[/red]" if m.blockers else job.verification_status.value
             t.add_row(ref, f"{m.total:.0f}", esc(job.title), esc(job.company_name), esc(job.location or "-"),
-                      "ya" if job.work_arrangement == WorkArrangement.REMOTE else "-", status)
+                      "ya" if job.work_arrangement == WorkArrangement.REMOTE else "-",
+                      ELIGIBILITY_LABEL[m.eligibility], status)
         console.print(t)
         console.print(f"Menampilkan {min(top, len(rows))} dari {len(rows)} yang lolos filter "
                       f"(ditemukan {discovered}).")

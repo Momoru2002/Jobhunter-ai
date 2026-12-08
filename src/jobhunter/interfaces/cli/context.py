@@ -79,6 +79,7 @@ def handle_errors(fn):
     from functools import wraps
 
     from jobhunter.adapters.parsers.cv_parser import CVParseError
+    from jobhunter.core.domain.scoring import InvalidWeights
     from jobhunter.core.domain.states import ApprovalError, TransitionError
     from jobhunter.core.services.applications import ApplicationError
     from jobhunter.core.services.capture import CaptureError
@@ -87,7 +88,8 @@ def handle_errors(fn):
     def wrapper(*a, **kw):
         try:
             return fn(*a, **kw)
-        except (NotFound, ApplicationError, ApprovalError, TransitionError, CVParseError, CaptureError) as exc:
+        except (NotFound, ApplicationError, ApprovalError, TransitionError, CVParseError, CaptureError,
+                InvalidWeights) as exc:
             err_console.print(f"[red]Error:[/red] {esc(str(exc))}")
             raise typer.Exit(1) from exc
 

@@ -27,6 +27,11 @@ def _company(job: JobListing) -> str:
     return name.strip()
 
 
+def company_key(job: JobListing) -> str:
+    """Kunci blocking: perusahaan ternormalisasi. Hanya lowongan berkunci sama yang dibandingkan fuzzy."""
+    return _company(job)
+
+
 def similarity(a: JobListing, b: JobListing) -> float:
     """0..1. Perusahaan harus sama persis (setelah normalisasi); judul dan lokasi dibandingkan fuzzy."""
     if _company(a) != _company(b):

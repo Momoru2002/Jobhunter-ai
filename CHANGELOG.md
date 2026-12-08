@@ -2,6 +2,35 @@
 
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/) dan [SemVer](https://semver.org/lang/id/).
 
+## [Unreleased] — penguatan Core Engine
+
+### Keamanan
+- **SafeFetcher** (`infra/security/safe_http.py`): satu-satunya jalur HTTP untuk URL eksternal, dipakai bersama oleh `capture` dan `verify` (sebelumnya `verify` tidak punya perlindungan SSRF sama sekali). Menolak skema/port/kredensial terlarang, IP non-publik (termasuk IPv4-mapped, NAT64, 6to4, Teredo, metadata cloud, bentuk IP desimal/heksa), jawaban DNS campuran, dan redirect ke alamat privat. **Anti DNS-rebinding**: host di-resolve sekali per hop lalu koneksi di-pin ke IP tervalidasi (Host/SNI/verifikasi sertifikat tetap memakai nama asli).
+- **Batas unduhan keras**: body di-stream dengan batas byte pada ukuran terdekompresi (bom gzip tidak dapat membengkak), validasi content-type/encoding, batas waktu total.
+- **Guardrail dokumen** kini mengekstrak klaim dari TEKS dokumen (perusahaan, jabatan, periode, pendidikan, sertifikasi, metrik angka, klaim kerja dalam prosa) dan mencocokkannya dengan profil. Klaim tak pasti → `review_required` (fail closed), dapat di-attest eksplisit (`update-doc --attest`, tercatat di audit); klaim yang bertentangan dengan profil tidak bisa di-attest. Laporan memuat rujukan bukti.
+- **Izin kerja ≠ preferensi negara ≠ remote.** Wizard `mulai` tidak lagi mengisi `work_authorizations` dari negara tujuan. Remote tidak lagi melewati cek izin kerja. Status eksplisit: `eligible`, `ineligible`, `employer_confirmation_required`, `unknown`.
+
+### Ditambahkan
+- Migrasi database **Alembic** (`infra/db/migrations`): baseline 0001 (skema 0.4.0), 0002 (kunci blocking dedup). DB 0.4.0 lama diadopsi otomatis; **backup otomatis** (`jobhunter.db.bak-<waktu>-<revisi>`) sebelum migrasi pada DB berisi; galat migrasi menyebut lokasi backup.
+- `Store.list_jobs(limit, offset)`, `count_jobs`, `list_job_refs`; filter, penyembunyian duplikat, dan pagination dijalankan di SQL.
+- Validasi `scoring_weights` (kunci dikenal, angka hingga ≥ 0, total > 0) dengan pesan yang dapat ditindaklanjuti.
+- `MatchResult.eligibility` / `eligibility_note`; tampil di `cari`, `jobs match --explain`, dan MCP.
+- CI: matrix Python 3.12/3.13 × extras `docs,dev` / `docs,dev,mcp` (job `mcp` mewajibkan SDK), job `pip-audit`.
+
+### Diubah
+- Dedup memakai **blocking key** (`company_key`, `url_key`) dan menggabungkan SEMUA grup yang dijembatani sebuah lowongan. 2000 lowongan: 49,3 dtk → 1,9 dtk (linear).
+- Kelayakan kerja dilaporkan terpisah dari skor relevansi; bobot `work_authorization` pada konfigurasi lama diabaikan (tidak error).
+- `update-doc`: status turun ke `preparing` bila hasil suntingan melanggar guardrail dan kembali `ready_to_apply` setelah diperbaiki.
+- `verify`: URL yang diblokir kebijakan keamanan dicatat sebagai bukti (`blocked_by_policy`), BUKAN ditandai rusak.
+
+### Catatan upgrade
+- **Periksa `work_authorizations` di profil Anda.** Profil dari wizard lama berisi negara tujuan yang diasumsikan sebagai izin kerja. Kosongkan/perbaiki bila bukan izin kerja legal Anda; nilai kosong berarti `unknown`, bukan ditolak.
+- Dependensi baru: `alembic`.
+- `capture_url` / `verify_jobs` menerima `resolver=` (injeksi DNS untuk tes). Injeksi `transport=` tidak lagi melewati pemeriksaan DNS.
+
+### Belum selesai
+- Isolasi proses plugin (plugin masih in-process; lihat docs/CORE_ENGINE_PLAN.md).
+
 ## [0.4.0] — 2026-12-04 (alpha)
 
 ### Ditambahkan

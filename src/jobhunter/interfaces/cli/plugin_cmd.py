@@ -88,7 +88,8 @@ def trust(path: Path = typer.Argument(..., exists=True, file_okay=False)) -> Non
     if m.compliance:
         console.print(f"Akses: {m.compliance.access_method}  |  Ketentuan: {m.compliance.terms_url or '(tidak dicantumkan)'}")
     console.print("[yellow]PERINGATAN:[/yellow] plugin berjalan satu proses dengan JobHunter dan dapat mengeksekusi kode "
-                  "Python apa pun. Setujui hanya jika Anda sudah membaca kodenya atau memercayai pembuatnya.")
+                  "Python apa pun (izin di manifest tidak dipaksakan oleh OS). Setujui hanya jika Anda sudah membaca kodenya "
+                  "atau memercayai pembuatnya.")
     if not typer.confirm("Setujui plugin ini?"):
         raise typer.Exit(1)
     settings.trusted_plugins[m.id] = directory_checksum(path)

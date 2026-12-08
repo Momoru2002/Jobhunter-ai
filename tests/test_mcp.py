@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 
 import httpx
 import pytest
@@ -9,7 +10,6 @@ from jobhunter.adapters.connectors.greenhouse import GreenhouseConnector
 from jobhunter.config import Settings
 from jobhunter.interfaces.cli import context as cli_ctx
 from jobhunter.interfaces.mcp import tools
-from jobhunter.interfaces.mcp.server import build_server
 
 PAYLOAD = {"jobs": [
     {"id": 1, "title": "Python Developer Intern", "absolute_url": "https://x.example/1",
@@ -33,7 +33,41 @@ def ctx(store, apps, profile, tmp_path, monkeypatch):
     return tools.McpCtx(settings, store, apps)
 
 
+def _require_mcp_sdk():
+    """SDK MCP adalah extra opsional. Di CI job ``mcp`` (JOBHUNTER_REQUIRE_MCP=1) ketiadaannya GAGAL,
+    bukan di-skip, supaya tes integrasi tidak diam-diam hilang."""
+    try:
+        import mcp  # noqa: F401
+    except ImportError:
+        if os.environ.get("JOBHUNTER_REQUIRE_MCP"):
+            pytest.fail("JOBHUNTER_REQUIRE_MCP=1 tetapi paket 'mcp' tidak terpasang")
+        pytest.skip("extra 'mcp' tidak terpasang")
+
+
+def test_no_approval_tools_exposed_sdk_independent():
+    names = {f.__name__ for f in tools.TOOLS}
+    assert not names & {"approve", "mark_applied", "approve_application", "submit_application"}
+
+
+def test_missing_sdk_gives_actionable_error(monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def fake_import(name, *a, **kw):
+        if name == "mcp" or name.startswith("mcp."):
+            raise ImportError(name)
+        return real_import(name, *a, **kw)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    from jobhunter.interfaces.mcp.server import build_server
+    with pytest.raises(RuntimeError, match=r"jobhunter-ai\[mcp\]"):
+        build_server(ctx=object())
+
+
 def test_no_approval_tools_exposed():
+    _require_mcp_sdk()
+    from jobhunter.interfaces.mcp.server import build_server
     names = {f.__name__ for f in tools.TOOLS}
     assert not names & {"approve", "mark_applied", "approve_application", "submit_application"}
     server = build_server(ctx=object())

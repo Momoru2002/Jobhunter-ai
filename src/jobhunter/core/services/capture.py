@@ -8,9 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import ipaddress
 import re
-import socket
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -26,12 +24,17 @@ from jobhunter.core.domain.models import (
 from jobhunter.core.domain.normalize import canonical_url, strip_html
 from jobhunter.core.domain.skills_vocab import skills_from_description
 from jobhunter.core.services.store import Store
+from jobhunter.infra.security.safe_http import (
+    FetchError,
+    FetchPolicy,
+    Resolver,
+    SafeFetcher,
+    validate_url_sync,
+)
 
 MAX_BYTES = 2_000_000
 MAX_POSTINGS = 50
 _META = r'<meta[^>]+(?:property|name)=["\']{k}["\'][^>]+content=["\']([^"\']*)["\']'
-_BLOCKED_HOSTS = ("localhost",)
-_BLOCKED_SUFFIXES = (".local", ".internal", ".localhost")
 
 
 class CaptureError(Exception):
@@ -47,52 +50,31 @@ class Captured:
 
 
 def validate_url(url: str, resolve: bool = True) -> None:
-    """Tolak skema non-http dan alamat lokal/privat (cegah agen menyuruh membaca jaringan internal)."""
-    p = urlsplit(url)
-    host = (p.hostname or "").lower()
-    if p.scheme not in ("http", "https") or not host:
-        raise CaptureError("URL harus diawali http:// atau https://")
-    if host in _BLOCKED_HOSTS or host.endswith(_BLOCKED_SUFFIXES):
-        raise CaptureError("Alamat lokal tidak diizinkan")
+    """Pemeriksaan awal URL (sintaks + alamat). Pemeriksaan penuh tetap dilakukan SafeFetcher saat fetch.
+
+    Dipertahankan sebagai API publik demi kompatibilitas; seluruh logikanya ada di
+    ``infra.security.safe_http`` (satu implementasi untuk capture dan verify).
+    """
     try:
-        ips = [ipaddress.ip_address(host)]
-    except ValueError:
-        ips = []
-        if resolve:
-            try:
-                ips = [ipaddress.ip_address(i[4][0]) for i in socket.getaddrinfo(host, None)]
-            except socket.gaierror as exc:
-                raise CaptureError(f"Domain tidak ditemukan: {host}") from exc
-    for ip in ips:
-        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
-                or ip.is_multicast or ip.is_unspecified):
-            raise CaptureError("Alamat jaringan privat/lokal tidak diizinkan")
+        validate_url_sync(url, resolve=resolve)
+    except FetchError as exc:
+        raise CaptureError(str(exc)) from exc
 
 
-async def _fetch(url: str, transport: httpx.AsyncBaseTransport | None, timeout: float) -> tuple[str, str]:
-    headers = {"User-Agent": "jobhunter-ai/0.4 (pengguna membuka URL ini sendiri)",
-               "Accept": "text/html,application/xhtml+xml"}
-    resolve = transport is None
-
-    async def guard(request: httpx.Request) -> None:
-        # Dijalankan SEBELUM tiap permintaan, termasuk tiap hop redirect (permintaan ke alamat
-        # privat tidak pernah dikirim). Catatan: DNS-rebinding belum ditangani.
-        validate_url(str(request.url), resolve=resolve)
-
+async def _fetch(url: str, transport: httpx.AsyncBaseTransport | None, timeout: float,
+                 resolver: Resolver | None = None) -> tuple[str, str]:
+    fetcher = SafeFetcher(FetchPolicy(max_bytes=MAX_BYTES, timeout=timeout), resolver=resolver,
+                          transport=transport)
     try:
-        async with httpx.AsyncClient(timeout=timeout, transport=transport, headers=headers,
-                                     follow_redirects=True, max_redirects=5,
-                                     event_hooks={"request": [guard]}) as client:
-            resp = await client.get(url)
-    except httpx.HTTPError as exc:
-        raise CaptureError(f"Tidak dapat membuka halaman: {exc}") from exc
-    validate_url(str(resp.url), resolve=transport is None)  # cek ulang setelah redirect
+        resp = await fetcher.fetch(url)
+    except FetchError as exc:
+        raise CaptureError(str(exc)) from exc
     if resp.status_code >= 400:
         raise CaptureError(
             f"Halaman membalas HTTP {resp.status_code}. Situs ini mungkin memblokir akses otomatis "
             "atau butuh login. Alternatif: jobhunter tambah <url> --judul ... --perusahaan ... "
             "--teks deskripsi.txt")
-    return str(resp.url), resp.text[:MAX_BYTES]
+    return resp.final_url, resp.text
 
 
 def _fallback(html_text: str, url: str, source: str) -> JobListing | None:
@@ -118,9 +100,9 @@ def _fallback(html_text: str, url: str, source: str) -> JobListing | None:
 
 
 def capture_url(url: str, store: Store, transport: httpx.AsyncBaseTransport | None = None,
-                timeout: float = 15.0) -> list[Captured]:
-    validate_url(url, resolve=transport is None)
-    final_url, text = asyncio.run(_fetch(url, transport, timeout))
+                timeout: float = 15.0, resolver: Resolver | None = None) -> list[Captured]:
+    validate_url(url, resolve=False)  # gagal cepat untuk sintaks/IP literal; DNS dicek di SafeFetcher
+    final_url, text = asyncio.run(_fetch(url, transport, timeout, resolver))
     source = f"web:{(urlsplit(final_url).hostname or 'unknown').removeprefix('www.')}"
     postings = find_job_postings(text)[:MAX_POSTINGS]
     listings = [(posting_to_listing(p, final_url, source), True) for p in postings if p.get("title")]

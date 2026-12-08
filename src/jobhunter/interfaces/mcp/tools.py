@@ -61,6 +61,8 @@ def _job_dict(ref: str, job, match=None, full: bool = False) -> dict:
     if match is not None:
         d["match_score"] = round(match.total, 1)
         d["blockers"] = list(match.blockers)
+        d["eligibility"] = match.eligibility.value
+        d["eligibility_note"] = match.eligibility_note
         d["missing_skills"] = list(match.missing_skills)
     if full:
         d["description"] = job.description[:DESC_LIMIT]

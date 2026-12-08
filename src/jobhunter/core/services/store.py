@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy.orm import Session, aliased, sessionmaker
 
-from jobhunter.core.domain.dedup import is_duplicate
+from jobhunter.core.domain.dedup import company_key, is_duplicate, url_key
 from jobhunter.core.domain.models import CandidateProfile, JobListing, MatchResult, utcnow
 from jobhunter.infra.db.models import JobRow, MatchRow, ProfileRow
 
@@ -60,7 +60,7 @@ class Store:
                 application_url=job.application_url, status=job.status.value,
                 verification_status=job.verification_status.value,
                 freshness_score=job.freshness_score, last_checked_at=job.last_checked_at,
-                data=job.model_dump(mode="json"),
+                company_key=company_key(job), url_key=url_key(job), data=job.model_dump(mode="json"),
             )
             if row:
                 for k, v in fields.items():
@@ -74,13 +74,25 @@ class Store:
             return row.ref, True
 
     def _assign_dedup_group(self, s: Session, row: JobRow, job: JobListing) -> None:
-        for other in s.scalars(select(JobRow).where(JobRow.id != row.id)):
-            if other.source == row.source:
-                continue  # duplikat lintas sumber; dalam satu sumber ID sudah unik
-            if is_duplicate(job, JobListing.model_validate(other.data)):
-                group = other.dedup_group_id or str(uuid.uuid4())
-                other.dedup_group_id = row.dedup_group_id = group
-                return
+        """Bandingkan HANYA dengan kandidat (perusahaan sama atau URL kanonis sama) dari sumber lain,
+        lalu gabungkan SEMUA grup yang terkait ke satu grup kanonis dalam transaksi yang sama."""
+        match = row.company_key == JobRow.company_key
+        if row.url_key:
+            match = or_(match, and_(JobRow.url_key != "", JobRow.url_key == row.url_key))
+        candidates = s.scalars(select(JobRow).where(
+            JobRow.id != row.id, JobRow.source != row.source, match))  # satu sumber: ID sudah unik
+        matched = [o for o in candidates if is_duplicate(job, JobListing.model_validate(o.data))]
+        if not matched:
+            return
+        groups = {o.dedup_group_id for o in matched if o.dedup_group_id}
+        canonical = min(groups) if groups else str(uuid.uuid4())  # deterministik
+        stale = groups - {canonical}
+        if stale:
+            s.execute(update(JobRow).where(JobRow.dedup_group_id.in_(stale)).values(dedup_group_id=canonical)
+                      .execution_options(synchronize_session=False))
+        for o in matched:
+            o.dedup_group_id = canonical
+        row.dedup_group_id = canonical
 
     def get_job(self, ref: str) -> tuple[JobRow, JobListing]:
         with self.sf() as s:
@@ -89,24 +101,53 @@ class Store:
                 raise NotFound(f"Lowongan {ref} tidak ditemukan. Lihat daftar: jobhunter jobs list")
             return row, JobListing.model_validate(row.data)
 
+    @staticmethod
+    def _filters(saved_only: bool, status: str | None, hide_duplicates: bool, alias=JobRow) -> list:
+        conds = []
+        if saved_only:
+            conds.append(alias.saved.is_(True))
+        if status:
+            conds.append(alias.status == status)
+        return conds
+
+    def _query(self, cols, saved_only: bool, status: str | None, hide_duplicates: bool):
+        conds = self._filters(saved_only, status, hide_duplicates)
+        q = select(*cols).where(*conds)
+        if hide_duplicates:  # satu wakil per grup duplikat: ref terkecil di antara baris yang lolos filter
+            j2 = aliased(JobRow)
+            first = (select(func.min(j2.ref)).where(j2.dedup_group_id == JobRow.dedup_group_id,
+                                                    *self._filters(saved_only, status, True, j2))
+                     .correlate(JobRow).scalar_subquery())
+            q = q.where(or_(JobRow.dedup_group_id.is_(None), JobRow.ref == first))
+        return q
+
     def list_jobs(self, saved_only: bool = False, status: str | None = None,
-                  hide_duplicates: bool = True) -> list[tuple[JobRow, JobListing]]:
+                  hide_duplicates: bool = True, limit: int | None = None,
+                  offset: int = 0) -> list[tuple[JobRow, JobListing]]:
+        """Daftar lowongan; filter, penyembunyian duplikat, dan pagination dijalankan di SQL."""
+        q = self._query([JobRow], saved_only, status, hide_duplicates).order_by(JobRow.ref)
+        if limit is not None:
+            q = q.limit(limit).offset(offset)
+        elif offset:
+            q = q.offset(offset)
         with self.sf() as s:
-            q = select(JobRow).order_by(JobRow.ref)
-            if saved_only:
-                q = q.where(JobRow.saved.is_(True))
-            if status:
-                q = q.where(JobRow.status == status)
             rows = list(s.scalars(q))
-        seen: set[str] = set()
-        out = []
-        for r in rows:
-            if hide_duplicates and r.dedup_group_id:
-                if r.dedup_group_id in seen:
-                    continue
-                seen.add(r.dedup_group_id)
-            out.append((r, JobListing.model_validate(r.data)))
-        return out
+        return [(r, JobListing.model_validate(r.data)) for r in rows]
+
+    def list_job_refs(self, saved_only: bool = False, status: str | None = None,
+                      hide_duplicates: bool = True, limit: int | None = None, offset: int = 0) -> list[str]:
+        """Hanya ref (tanpa payload JSON) — untuk iterasi batch pada koleksi besar."""
+        q = self._query([JobRow.ref], saved_only, status, hide_duplicates).order_by(JobRow.ref)
+        if limit is not None:
+            q = q.limit(limit).offset(offset)
+        with self.sf() as s:
+            return list(s.scalars(q))
+
+    def count_jobs(self, saved_only: bool = False, status: str | None = None,
+                   hide_duplicates: bool = True) -> int:
+        q = self._query([JobRow.ref], saved_only, status, hide_duplicates).subquery()
+        with self.sf() as s:
+            return s.scalar(select(func.count()).select_from(q)) or 0
 
     def update_job_listing(self, ref: str, job: JobListing) -> None:
         with self.sf.begin() as s:

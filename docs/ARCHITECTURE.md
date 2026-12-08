@@ -51,7 +51,7 @@ Aturan ketergantungan: `interfaces → core.services → core.domain`; `adapters
 | Persetujuan = token acak sekali pakai, hanya hash yang disimpan | Memisahkan tindakan pengguna dari kanal agen; `approve(actor="agent")` selalu ditolak. |
 | Mengubah dokumen membatalkan persetujuan | Yang disetujui harus persis yang akan dikirim. |
 | `UNIQUE(job_id, profile_id)` pada lamaran | Mencegah lamaran ganda untuk lowongan yang sama. |
-| SQLite + `create_all` | Pemasangan tanpa dependensi server; **belum ada migrasi** (Alembic masuk roadmap). |
+| SQLite + Alembic | Tanpa server DB. Skema dikelola migrasi (`infra/db/migrations`), backup otomatis sebelum upgrade; DB in-memory (tes) memakai `create_all`, dijaga tidak menyimpang oleh test drift. |
 | Kolom `data` JSON berisi model Pydantic | Fleksibel selama alpha; kolom yang sering difilter dipisah (status, negara, ref). |
 
 ## State machine lamaran

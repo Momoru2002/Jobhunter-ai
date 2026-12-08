@@ -79,3 +79,11 @@ def apply_url_check(
         "last_checked_at": now,
         "freshness_score": freshness_score(job.published_at, now),
     })
+
+
+def apply_blocked_url(job: JobListing, reason: str, *, now: datetime | None = None) -> JobListing:
+    """URL ditolak kebijakan keamanan (mis. alamat privat). Ini BUKAN bukti lowongan rusak/expired:
+    status verifikasi tidak diubah, hanya dicatat sebagai bukti agar pengguna tahu URL tidak diperiksa."""
+    now = now or utcnow()
+    evidence = {**job.verification_evidence, "checked_at": now.isoformat(), "blocked_by_policy": reason}
+    return job.model_copy(update={"verification_evidence": evidence, "last_checked_at": now})

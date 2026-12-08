@@ -27,7 +27,10 @@ def prepare(
     else:
         console.print("Guardrail: [red]ADA KLAIM TIDAK DIDUKUNG[/red]")
         for label, items in (("skill", g.unsupported_skills), ("perusahaan", g.unsupported_companies),
-                             ("sertifikasi", g.unsupported_certifications)):
+                             ("sertifikasi", g.unsupported_certifications), ("jabatan", g.unsupported_titles),
+                             ("periode", g.unsupported_periods), ("pendidikan", g.unsupported_education),
+                             ("angka/metrik", g.unsupported_metrics),
+                             ("perlu konfirmasi Anda (--attest)", g.review_required)):
             if items:
                 console.print(f"  - {label}: {esc(', '.join(items))}")
     if res.has_placeholder:
@@ -74,14 +77,26 @@ def export(
 @app.command("update-doc")
 @handle_errors
 def update_doc(ref: str, kind: str = typer.Argument(..., help="cv atau cover_letter"),
-               file: Path = typer.Argument(..., exists=True)) -> None:
+               file: Path = typer.Argument(..., exists=True),
+               attest: list[str] = typer.Option(
+                   [], "--attest", help="Nyatakan bahwa klaim tak pasti ini benar (mis. nama perusahaan). "
+                                        "Tercatat di audit; tidak berlaku untuk klaim yang bertentangan dengan profil.")
+               ) -> None:
     """Simpan hasil suntingan Anda sebagai versi baru (guardrail dijalankan ulang)."""
     if kind not in ("cv", "cover_letter"):
         err_console.print("[red]kind harus 'cv' atau 'cover_letter'[/red]")
         raise typer.Exit(1)
     ctx = build_ctx()
-    version = ctx.apps.update_document(ref, kind, file.read_text(encoding="utf-8"))
+    version = ctx.apps.update_document(ref, kind, file.read_text(encoding="utf-8"), attest_claims=attest)
     console.print(f"{kind} v{version} disimpan. Jika sebelumnya disetujui, persetujuan dibatalkan.")
+    g = ctx.apps.latest_documents(ref)[kind].guardrail
+    if not g.get("ok", True):
+        console.print("[red]Guardrail: ada klaim tidak didukung/tak terverifikasi.[/red] "
+                      f"Jalankan 'jobhunter application review {ref.upper()}' dan perbaiki, atau gunakan --attest "
+                      "untuk klaim tak pasti yang memang benar.")
+        for k, v in g.items():
+            if k.startswith(("unsupported_", "review_")) and v:
+                console.print(f"  - {k}: {esc(', '.join(v))}")
 
 
 @app.command()

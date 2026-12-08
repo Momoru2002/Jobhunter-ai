@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
@@ -90,8 +91,7 @@ class ApplicationService:
         cv, letter = build_cv(profile, job), build_cover_letter(profile, job)
         vocab = set(SKILL_VOCABULARY) | set(job.required_skills) | set(job.preferred_skills)
         report = check_document(cv + "\n" + letter, profile, vocab,
-                                claimed_companies=[e.company for e in profile.experiences],
-                                claimed_certifications=profile.certifications)
+                                known_entities=[job.company_name])
         with self.sf.begin() as s:
             row = self._get(s, ref)
             version = (s.scalar(select(func.max(DocumentRow.version)).where(
@@ -137,6 +137,18 @@ class ApplicationService:
             raise ApprovalError("Persetujuan hanya boleh diberikan oleh pengguna, bukan agen")
         with self.sf.begin() as s:
             row = self._get(s, ref)
+            if ApplicationStatus(row.status) == ApplicationStatus.PREPARING:
+                latest_p: dict[str, DocumentRow] = {}
+                for d in row.documents:
+                    if d.kind not in latest_p or d.version > latest_p[d.kind].version:
+                        latest_p[d.kind] = d
+                for d in latest_p.values():
+                    if not d.guardrail.get("ok", True):
+                        issues = {k: v for k, v in d.guardrail.items()
+                                  if k.startswith(("unsupported_", "review_")) and v}
+                        raise ApplicationError(
+                            f"Dokumen {d.kind} punya klaim tidak didukung/tak terverifikasi: {issues}. "
+                            "Perbaiki dokumen (update-doc) lalu coba lagi")
             if ApplicationStatus(row.status) != ApplicationStatus.READY_TO_APPLY:
                 raise ApplicationError(
                     f"Status saat ini '{row.status}'. Persetujuan hanya dari 'ready_to_apply' "
@@ -166,21 +178,41 @@ class ApplicationService:
             self._event(row, "approved", "user")
             return token
 
-    def update_document(self, ref: str, kind: str, content: str) -> int:
-        """Pengguna menyunting dokumen → versi baru, guardrail diulang, persetujuan lama batal."""
+    def update_document(self, ref: str, kind: str, content: str,
+                        attest_claims: Iterable[str] = ()) -> int:
+        """Pengguna menyunting dokumen → versi baru, guardrail diulang atas TEKS hasil suntingan,
+        persetujuan lama batal. ``attest_claims`` hanya menghapus klaim *tak pasti* (review_required)
+        dan dicatat di audit; klaim yang bertentangan dengan profil tetap memblokir."""
         _, profile = self.store.get_profile()
         _, job = self.store.get_job(ref)
+        attest = list(attest_claims)
         vocab = set(SKILL_VOCABULARY) | set(job.required_skills) | set(job.preferred_skills)
-        report = check_document(content, profile, vocab)
+        report = check_document(content, profile, vocab, known_entities=[job.company_name], attested=attest)
         with self.sf.begin() as s:
             row = self._get(s, ref)
             version = max((d.version for d in row.documents if d.kind == kind), default=0) + 1
             row.documents.append(DocumentRow(kind=kind, version=version, content=content,
                                              guardrail=report.model_dump()))
-            if ApplicationStatus(row.status) == ApplicationStatus.APPROVED:
-                row.status = ApplicationStatus.READY_TO_APPLY.value
+            current = ApplicationStatus(row.status)
+            if current == ApplicationStatus.APPROVED:  # dokumen berubah → persetujuan batal
                 row.approval_token_hash = row.approved_at = None
-            self._event(row, "document_edited", "user", {"kind": kind, "version": version})
+                check_transition(current, ApplicationStatus.READY_TO_APPLY)
+                current = ApplicationStatus.READY_TO_APPLY
+            if current in (ApplicationStatus.READY_TO_APPLY, ApplicationStatus.PREPARING):
+                latest: dict[str, DocumentRow] = {}
+                for d in row.documents:
+                    if d.kind not in latest or d.version > latest[d.kind].version:
+                        latest[d.kind] = d
+                all_ok = all(d.guardrail.get("ok", False) for d in latest.values())
+                target = ApplicationStatus.READY_TO_APPLY if all_ok else ApplicationStatus.PREPARING
+                if target != current:
+                    check_transition(current, target)
+                    current = target
+            row.status = current.value
+            payload = {"kind": kind, "version": version, "guardrail_ok": report.ok}
+            if report.attested_claims:
+                payload["attested_claims"] = report.attested_claims
+            self._event(row, "document_edited", "user", payload)
             return version
 
     def mark_applied(self, ref: str, token: str, method: str = "manual") -> None:

@@ -49,6 +49,8 @@ class JobRow(TimestampMixin, Base):
         Index("ix_job_status", "status"),
         Index("ix_job_country", "country"),
         Index("ix_job_dedup_group", "dedup_group_id"),
+        Index("ix_job_company_key", "company_key"),
+        Index("ix_job_url_key", "url_key"),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     ref: Mapped[str] = mapped_column(String(20), unique=True)  # JOB-001
@@ -60,6 +62,8 @@ class JobRow(TimestampMixin, Base):
     application_url: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="unknown")
     verification_status: Mapped[str] = mapped_column(String(30), default="unverified")
+    company_key: Mapped[str] = mapped_column(String(300), default="")  # blocking dedup
+    url_key: Mapped[str] = mapped_column(String(64), default="")       # hash URL kanonis
     dedup_group_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     freshness_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
